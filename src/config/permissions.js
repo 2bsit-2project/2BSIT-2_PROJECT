@@ -64,6 +64,26 @@ const PERMISSION_MODULES = [
     ]
   },
   {
+    id: 'departments',
+    label: 'Departments',
+    actions: [
+      { id: 'view', label: 'View departments' },
+      { id: 'create', label: 'Add departments' },
+      { id: 'edit', label: 'Edit departments' },
+      { id: 'delete', label: 'Delete or restore departments' }
+    ]
+  },
+  {
+    id: 'jobs',
+    label: 'Jobs',
+    actions: [
+      { id: 'view', label: 'View jobs' },
+      { id: 'create', label: 'Add jobs' },
+      { id: 'edit', label: 'Edit jobs' },
+      { id: 'delete', label: 'Delete or restore jobs' }
+    ]
+  },
+  {
     id: 'employees',
     label: 'Employees',
     actions: [
@@ -107,6 +127,14 @@ const DEFAULT_ADMIN_PERMISSIONS = [
   'prices.create',
   'prices.edit',
   'prices.delete',
+  'departments.view',
+  'departments.create',
+  'departments.edit',
+  'departments.delete',
+  'jobs.view',
+  'jobs.create',
+  'jobs.edit',
+  'jobs.delete',
   'employees.view',
   'employees.create',
   'employees.edit',
@@ -160,6 +188,20 @@ const DASHBOARD_MODULES = [
     description: 'Search, filter, and review product catalog items and units.',
     href: '/products',
     requires: ['products.view']
+  },
+  {
+    id: 'departments',
+    label: 'Departments',
+    description: 'View, add, edit, and manage Hope, Inc. departments.',
+    href: '/departments',
+    requires: ['departments.view']
+  },
+  {
+    id: 'jobs',
+    label: 'Jobs',
+    description: 'View, add, edit, and manage Hope, Inc. job roles.',
+    href: '/jobs',
+    requires: ['jobs.view']
   },
   {
     id: 'employees',
