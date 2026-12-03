@@ -62,6 +62,16 @@ const PERMISSION_MODULES = [
       { id: 'edit', label: 'Edit price entries' },
       { id: 'delete', label: 'Delete price entries' }
     ]
+  },
+  {
+    id: 'departments',
+    label: 'Departments',
+    actions: [
+      { id: 'view', label: 'View departments' },
+      { id: 'create', label: 'Add departments' },
+      { id: 'edit', label: 'Edit departments' },
+      { id: 'delete', label: 'Delete or restore departments' }
+    ]
   }
 ];
 
@@ -86,7 +96,11 @@ const DEFAULT_ADMIN_PERMISSIONS = [
   'prices.view',
   'prices.create',
   'prices.edit',
-  'prices.delete'
+  'prices.delete',
+  'departments.view',
+  'departments.create',
+  'departments.edit',
+  'departments.delete'
 ];
 
 const DASHBOARD_MODULES = [
@@ -132,6 +146,13 @@ const DASHBOARD_MODULES = [
     description: 'Search, filter, and review product catalog items and units.',
     href: '/products',
     requires: ['products.view']
+  },
+  {
+    id: 'departments',
+    label: 'Departments',
+    description: 'View, add, edit, and manage Hope, Inc. departments.',
+    href: '/departments',
+    requires: ['departments.view']
   }
 ];
 
