@@ -62,6 +62,16 @@ const PERMISSION_MODULES = [
       { id: 'edit', label: 'Edit price entries' },
       { id: 'delete', label: 'Delete price entries' }
     ]
+  },
+  {
+    id: 'employees',
+    label: 'Employees',
+    actions: [
+      { id: 'view', label: 'View employees' },
+      { id: 'create', label: 'Add employees' },
+      { id: 'edit', label: 'Edit employees' },
+      { id: 'delete', label: 'Delete or restore employees' }
+    ]
   }
 ];
 
@@ -132,6 +142,13 @@ const DASHBOARD_MODULES = [
     description: 'Search, filter, and review product catalog items and units.',
     href: '/products',
     requires: ['products.view']
+  },
+  {
+    id: 'employees',
+    label: 'Employees',
+    description: 'Search, filter, and review Hope, Inc. employee records.',
+    href: '/employees',
+    requires: ['employees.view']
   }
 ];
 

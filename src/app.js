@@ -37,7 +37,10 @@ const {
   listPriceHistory,
   addPriceHistory,
   updatePriceHistory,
-  deletePriceHistory
+  deletePriceHistory,
+  VALID_GENDERS,
+  listEmployees,
+  getEmployeeByNo
 } = require('./config/db');
 const {
   PERMISSION_MODULES,
@@ -232,6 +235,58 @@ app.get('/dashboard', requireAuthenticatedPage, (req, res) => {
 
 app.get('/customers', requireAuthenticatedPage, requireModulePage('customers.view', ['admin', 'superadmin']), (req, res) => {
   res.sendFile(path.join(__dirname, '..', 'public', 'customers.html'));
+});
+
+app.get('/employees', requireAuthenticatedPage, requireModulePage('employees.view', ['admin', 'superadmin']), (req, res) => {
+  res.sendFile(path.join(__dirname, '..', 'public', 'employees.html'));
+});
+
+app.get('/api/employees', requireDelegatedPermission('employees.view'), async (req, res) => {
+  try {
+    const search = String(req.query.search ?? req.query.q ?? '').trim();
+    const rawGender = String(req.query.gender ?? '').trim().toUpperCase();
+    const gender = rawGender === 'ALL' ? '' : rawGender;
+    const rawStatus = String(req.query.status ?? 'Active').trim().toLowerCase();
+
+    if (gender && !VALID_GENDERS.includes(gender)) {
+      return res.status(400).json({
+        message: `Invalid gender filter. Allowed values: ${VALID_GENDERS.join(', ')}.`
+      });
+    }
+
+    if (!['active', 'inactive', 'all'].includes(rawStatus)) {
+      return res.status(400).json({
+        message: 'Invalid status filter. Allowed values: Active, Inactive, All.'
+      });
+    }
+
+    const status = rawStatus === 'all' ? 'All' : rawStatus === 'inactive' ? 'Inactive' : 'Active';
+    const employees = await listEmployees({ search, gender, status });
+
+    return res.json({
+      employees,
+      total: employees.length,
+      filters: { search, gender, status },
+      genderOptions: VALID_GENDERS,
+      permissions: getUserPermissions(req.permissionActor)
+    });
+  } catch (error) {
+    console.error('Unable to load employees:', error.message);
+    return res.status(500).json({ message: 'Unable to load employees.' });
+  }
+});
+
+app.get('/api/employees/:empno', requireDelegatedPermission('employees.view'), async (req, res) => {
+  try {
+    const employee = await getEmployeeByNo(req.params.empno);
+    if (!employee) {
+      return res.status(404).json({ message: 'Employee not found.' });
+    }
+    return res.json({ employee });
+  } catch (error) {
+    console.error('Unable to load employee:', error.message);
+    return res.status(500).json({ message: 'Unable to load employee.' });
+  }
 });
 
 app.get('/api/customers', requireDelegatedPermission('customers.view'), async (req, res) => {

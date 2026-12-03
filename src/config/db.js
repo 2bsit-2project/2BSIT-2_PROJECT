@@ -29,6 +29,10 @@ const {
 const {
   DEFAULT_PRICE_HISTORY
 } = require('./price-history-seed');
+const {
+  VALID_GENDERS,
+  DEFAULT_EMPLOYEES
+} = require('./employees-seed');
 
 const useSsl = Boolean(
   DB_SSL
@@ -74,6 +78,10 @@ const inMemoryProducts = DEFAULT_PRODUCTS.map((product) => ({
 }));
 const inMemoryPriceHistory = DEFAULT_PRICE_HISTORY.map((entry) => ({
   ...entry
+}));
+const inMemoryEmployees = DEFAULT_EMPLOYEES.map((employee) => ({
+  ...employee,
+  stamp: new Date().toISOString()
 }));
 let nextUserId = 1;
 
@@ -178,6 +186,33 @@ async function initializeDatabase() {
            VALUES ($1, $2, $3)
            ON CONFLICT (effdate, prodcode) DO NOTHING`,
           [entry.effdate, entry.prodcode, entry.unitprice]
+        );
+      }
+    }
+
+    await pool.query(`
+      CREATE TABLE IF NOT EXISTS employee (
+        empno VARCHAR(5) NOT NULL PRIMARY KEY,
+        lastname VARCHAR(50) NOT NULL,
+        firstname VARCHAR(50) NOT NULL,
+        gender CHAR(1),
+        birthdate DATE,
+        hiredate DATE,
+        sepdate DATE,
+        status VARCHAR(20) NOT NULL DEFAULT 'Active',
+        stamp TIMESTAMP WITH TIME ZONE DEFAULT NOW()
+      );
+    `);
+    await pool.query("ALTER TABLE employee ADD COLUMN IF NOT EXISTS status VARCHAR(20) NOT NULL DEFAULT 'Active'");
+    await pool.query('ALTER TABLE employee ADD COLUMN IF NOT EXISTS stamp TIMESTAMP WITH TIME ZONE DEFAULT NOW()');
+    const employeeCountResult = await pool.query('SELECT COUNT(*)::int AS count FROM employee');
+    if (employeeCountResult.rows[0]?.count === 0) {
+      for (const emp of DEFAULT_EMPLOYEES) {
+        await pool.query(
+          `INSERT INTO employee (empno, lastname, firstname, gender, birthdate, hiredate, sepdate, status)
+           VALUES ($1, $2, $3, $4, $5, $6, $7, $8)
+           ON CONFLICT (empno) DO NOTHING`,
+          [emp.empno, emp.lastname, emp.firstname, emp.gender, emp.birthdate, emp.hiredate, emp.sepdate, emp.status]
         );
       }
     }
@@ -1529,6 +1564,123 @@ async function deletePriceHistory(prodcode, effdate) {
   return { ...removed };
 }
 
+function normalizeEmpNo(value) {
+  return String(value || '').trim().toUpperCase();
+}
+
+function formatOptionalDate(value) {
+  if (!value) {
+    return null;
+  }
+  if (value instanceof Date) {
+    return value.toISOString().slice(0, 10);
+  }
+  const str = String(value).trim();
+  return str ? str.slice(0, 10) : null;
+}
+
+function employeeRowToRecord(row) {
+  const sepdate = formatOptionalDate(row.sepdate);
+  const derivedStatus = row.status || (sepdate ? 'Inactive' : 'Active');
+  return {
+    empno: row.empno,
+    lastname: row.lastname || '',
+    firstname: row.firstname || '',
+    gender: row.gender ? String(row.gender).trim().toUpperCase() : '',
+    birthdate: formatOptionalDate(row.birthdate),
+    hiredate: formatOptionalDate(row.hiredate),
+    sepdate,
+    status: derivedStatus,
+    stamp: row.stamp || null
+  };
+}
+
+async function listEmployees({ search = '', gender = '', status = 'Active' } = {}) {
+  const normalizedSearch = String(search || '').trim();
+  const normalizedGender = String(gender || '').trim().toUpperCase();
+  const normalizedStatusRaw = String(status || 'Active').trim().toLowerCase();
+  const normalizedStatus = normalizedStatusRaw === 'all'
+    ? 'All'
+    : normalizedStatusRaw === 'inactive'
+      ? 'Inactive'
+      : 'Active';
+
+  if (dbStatus === 'connected') {
+    const conditions = [];
+    const params = [];
+    if (normalizedStatus !== 'All') {
+      params.push(normalizedStatus);
+      conditions.push(`LOWER(COALESCE(NULLIF(status, ''), CASE WHEN sepdate IS NOT NULL THEN 'Inactive' ELSE 'Active' END)) = LOWER($${params.length})`);
+    }
+    if (normalizedGender && VALID_GENDERS.includes(normalizedGender)) {
+      params.push(normalizedGender);
+      conditions.push(`UPPER(TRIM(COALESCE(gender, ''))) = $${params.length}`);
+    }
+    if (normalizedSearch) {
+      params.push(`%${normalizedSearch}%`);
+      const p = `$${params.length}`;
+      conditions.push(`(empno ILIKE ${p} OR lastname ILIKE ${p} OR firstname ILIKE ${p} OR (firstname || ' ' || lastname) ILIKE ${p} OR (lastname || ', ' || firstname) ILIKE ${p})`);
+    }
+    const whereClause = conditions.length > 0 ? `WHERE ${conditions.join(' AND ')}` : '';
+    const result = await pool.query(
+      `SELECT empno, lastname, firstname, gender, birthdate, hiredate, sepdate,
+              COALESCE(NULLIF(status, ''), CASE WHEN sepdate IS NOT NULL THEN 'Inactive' ELSE 'Active' END) AS status,
+              stamp
+       FROM employee
+       ${whereClause}
+       ORDER BY empno ASC`,
+      params
+    );
+    return result.rows.map(employeeRowToRecord);
+  }
+
+  const needle = normalizedSearch.toLowerCase();
+  return inMemoryEmployees
+    .filter((emp) => {
+      const empStatus = emp.status || (emp.sepdate ? 'Inactive' : 'Active');
+      if (normalizedStatus !== 'All' && empStatus.toLowerCase() !== normalizedStatus.toLowerCase()) {
+        return false;
+      }
+      if (normalizedGender && VALID_GENDERS.includes(normalizedGender)) {
+        if (String(emp.gender || '').trim().toUpperCase() !== normalizedGender) {
+          return false;
+        }
+      }
+      if (needle) {
+        const haystack = `${emp.empno} ${emp.firstname} ${emp.lastname} ${emp.lastname}, ${emp.firstname}`.toLowerCase();
+        if (!haystack.includes(needle)) {
+          return false;
+        }
+      }
+      return true;
+    })
+    .sort((a, b) => a.empno.localeCompare(b.empno))
+    .map((emp) => ({ ...emp }));
+}
+
+async function getEmployeeByNo(empno) {
+  const normalized = normalizeEmpNo(empno);
+  if (!normalized) {
+    return null;
+  }
+
+  if (dbStatus === 'connected') {
+    const result = await pool.query(
+      `SELECT empno, lastname, firstname, gender, birthdate, hiredate, sepdate,
+              COALESCE(NULLIF(status, ''), CASE WHEN sepdate IS NOT NULL THEN 'Inactive' ELSE 'Active' END) AS status,
+              stamp
+       FROM employee
+       WHERE UPPER(empno) = $1
+       LIMIT 1`,
+      [normalized]
+    );
+    return result.rows[0] ? employeeRowToRecord(result.rows[0]) : null;
+  }
+
+  const found = inMemoryEmployees.find((item) => normalizeEmpNo(item.empno) === normalized);
+  return found ? { ...found } : null;
+}
+
 module.exports = {
   pool,
   connectDatabase,
@@ -1570,5 +1722,8 @@ module.exports = {
   addPriceHistory,
   updatePriceHistory,
   deletePriceHistory,
-  getCurrentPrice
+  getCurrentPrice,
+  VALID_GENDERS,
+  listEmployees,
+  getEmployeeByNo
 };

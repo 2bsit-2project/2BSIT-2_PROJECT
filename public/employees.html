@@ -1,0 +1,308 @@
+<!DOCTYPE html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Employees | Hope, Inc. ERP</title>
+    <style>
+      :root {
+        color-scheme: light;
+        --bg: #b7c3d2;
+        --sidebar: #0e1d2c;
+        --panel: #ffffff;
+        --primary: #3158e8;
+        --primary-hover: #2446c8;
+        --text: #17263f;
+        --muted: #64748b;
+        --border: #e2e8f0;
+        --danger: #b42318;
+        --success: #166534;
+      }
+      * { box-sizing: border-box; }
+      body {
+        display: grid;
+        grid-template-columns: 248px minmax(0, 1fr);
+        min-height: 100vh;
+        margin: 0;
+        background: var(--bg);
+        color: var(--text);
+        font-family: Inter, ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+      }
+      aside {
+        display: flex;
+        position: sticky;
+        top: 0;
+        height: 100vh;
+        flex-direction: column;
+        gap: 24px;
+        padding: 25px 19px 18px;
+        background: var(--sidebar);
+        color: #e8eef8;
+      }
+      .brand { display: flex; align-items: center; gap: 10px; color: #f2f6fc; font-size: 0.9rem; font-weight: 600; text-decoration: none; }
+      .brand-mark { display: grid; width: 31px; height: 31px; place-items: center; border-radius: 8px; background: #16bfd0; color: white; font-size: 1.05rem; font-weight: 800; }
+      nav { display: grid; gap: 5px; }
+      nav a { display: flex; min-height: 40px; align-items: center; gap: 10px; border-radius: 8px; padding: 8px 10px; color: #aeb9c8; font-size: 0.84rem; font-weight: 500; text-decoration: none; }
+      nav a:hover { background: rgba(255,255,255,0.08); color: #fff; }
+      nav a[aria-current="page"] { background: var(--primary); color: #fff; }
+      .sidebar-bottom { display: flex; align-items: center; gap: 10px; margin-top: auto; border-top: 1px solid rgba(255,255,255,0.1); padding-top: 14px; }
+      .avatar { display: grid; width: 31px; height: 31px; flex: 0 0 31px; place-items: center; border-radius: 50%; background: #263648; color: #eaf0f8; font-size: 0.74rem; font-weight: 700; }
+      .account { min-width: 0; flex: 1; margin: 0; color: #eff3f8; font-size: 0.75rem; line-height: 1.35; }
+      .account span { display: block; color: #8492a5; font-size: 0.68rem; }
+      .logout-button { border: 0; border-radius: 7px; padding: 7px; background: transparent; color: #96a4b7; font: inherit; font-size: 0.72rem; cursor: pointer; }
+      .logout-button:hover { background: rgba(255,255,255,0.08); color: #fff; }
+      main { width: min(100%, 1440px); min-width: 0; margin: 0 auto; padding: 28px clamp(20px, 3vw, 40px) 40px; }
+      .page-heading { display: flex; align-items: center; justify-content: space-between; gap: 16px; margin-bottom: 22px; flex-wrap: wrap; }
+      h1 { margin: 0; font-size: clamp(1.35rem, 2vw, 1.7rem); letter-spacing: -0.03em; }
+      .subtitle { margin: 4px 0 0; color: #334155; font-size: 0.85rem; }
+      .role-badge { border: 1px solid rgba(255,255,255,0.8); border-radius: 999px; padding: 7px 12px; background: rgba(255,255,255,0.85); color: #475569; font-size: 0.68rem; font-weight: 700; letter-spacing: 0.08em; text-transform: uppercase; }
+      .btn-secondary { height: 38px; border: 1px solid #cbd5e1; border-radius: 8px; padding: 0 14px; background: #fff; color: var(--text); font: inherit; font-size: 0.82rem; font-weight: 600; cursor: pointer; }
+      .btn-secondary:hover { background: #eff6ff; border-color: #93c5fd; color: var(--primary); }
+      .stat-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 14px; margin-bottom: 20px; }
+      .stat-card { border: 1px solid var(--border); border-radius: 12px; padding: 14px 16px; background: var(--panel); box-shadow: 0 6px 16px rgba(34,49,72,0.04); }
+      .stat-label { color: var(--muted); font-size: 0.74rem; font-weight: 600; }
+      .stat-value { display: block; margin-top: 6px; font-size: 1.5rem; font-weight: 750; letter-spacing: -0.03em; }
+      .panel { border: 1px solid var(--border); border-radius: 12px; background: var(--panel); box-shadow: 0 8px 20px rgba(34,49,72,0.05); overflow: hidden; margin-bottom: 20px; }
+      .toolbar { display: flex; flex-wrap: wrap; gap: 12px; align-items: center; padding: 16px 18px; border-bottom: 1px solid var(--border); background: #f8fafc; }
+      .toolbar input, .toolbar select { height: 38px; border: 1px solid #cbd5e1; border-radius: 8px; padding: 0 12px; background: #fff; color: var(--text); font: inherit; font-size: 0.85rem; }
+      .toolbar input { flex: 1 1 260px; }
+      .table-wrap { overflow-x: auto; }
+      table { width: 100%; border-collapse: collapse; font-size: 0.86rem; }
+      th, td { padding: 12px 16px; text-align: left; border-bottom: 1px solid var(--border); }
+      th { background: #f8fafc; color: #475569; font-size: 0.72rem; font-weight: 700; letter-spacing: 0.06em; text-transform: uppercase; }
+      tbody tr:hover { background: #f8fafc; }
+      .code-cell { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-weight: 600; color: var(--primary); white-space: nowrap; }
+      .pill { display: inline-block; border-radius: 999px; padding: 3px 10px; font-size: 0.72rem; font-weight: 700; }
+      .pill-active { background: #dcfce7; color: #166534; }
+      .pill-inactive { background: #fee2e2; color: #991b1b; }
+      .pill-gender { background: #eff6ff; color: #1d4ed8; }
+      .state-box { padding: 28px 18px; text-align: center; color: var(--muted); font-size: 0.88rem; }
+      .status-banner { display: none; margin: 14px 18px; border-radius: 8px; padding: 10px 14px; font-size: 0.84rem; }
+      .status-banner.visible { display: block; }
+      .status-banner.error { border: 1px solid #fecaca; background: #fef2f2; color: var(--danger); }
+      @media (max-width: 900px) { body { grid-template-columns: 1fr; } aside { position: static; height: auto; } .stat-grid { grid-template-columns: 1fr; } }
+    </style>
+  </head>
+  <body>
+    <aside aria-label="Main navigation">
+      <a class="brand" href="/"><span class="brand-mark" aria-hidden="true">H</span><span>Hope, Inc. ERP</span></a>
+      <nav id="sidebar-nav">
+        <a href="/dashboard">Dashboard</a>
+        <a href="/employees" aria-current="page">Employees</a>
+      </nav>
+      <div class="sidebar-bottom">
+        <div class="avatar" id="user-avatar">U</div>
+        <p class="account"><strong id="user-name">Loading...</strong><span id="user-email"></span></p>
+        <button class="logout-button" id="logout-btn" type="button">Log out</button>
+      </div>
+    </aside>
+
+    <main>
+      <header class="page-heading">
+        <div>
+          <h1>Employee Directory</h1>
+          <p class="subtitle">Search and filter Hope, Inc. employee records by ID, name, gender, and status.</p>
+        </div>
+        <span class="role-badge" id="role-badge">Loading</span>
+      </header>
+
+      <section class="stat-grid" aria-label="Employee summary">
+        <article class="stat-card">
+          <span class="stat-label">Matching Employees</span>
+          <strong class="stat-value" id="stat-total">0</strong>
+        </article>
+        <article class="stat-card">
+          <span class="stat-label">Active</span>
+          <strong class="stat-value" id="stat-active">0</strong>
+        </article>
+        <article class="stat-card">
+          <span class="stat-label">Inactive / Separated</span>
+          <strong class="stat-value" id="stat-inactive">0</strong>
+        </article>
+      </section>
+
+      <section class="panel" aria-label="Employee list">
+        <div class="toolbar">
+          <input id="search-input" type="search" placeholder="Search by employee no. or name..." aria-label="Search employees" />
+          <select id="gender-filter" aria-label="Filter by gender">
+            <option value="">All genders</option>
+            <option value="M">Male (M)</option>
+            <option value="F">Female (F)</option>
+          </select>
+          <select id="status-filter" aria-label="Filter by status">
+            <option value="Active">Active</option>
+            <option value="Inactive">Inactive</option>
+            <option value="All">All statuses</option>
+          </select>
+          <button class="btn-secondary" id="reset-btn" type="button">Reset</button>
+        </div>
+
+        <div class="status-banner" id="status-banner" role="alert"></div>
+
+        <div class="table-wrap">
+          <table>
+            <thead>
+              <tr>
+                <th>Emp No</th>
+                <th>Employee Name</th>
+                <th>Gender</th>
+                <th>Birth Date</th>
+                <th>Hire Date</th>
+                <th>Separation Date</th>
+                <th>Status</th>
+              </tr>
+            </thead>
+            <tbody id="employees-tbody">
+              <tr><td colspan="7" class="state-box">Loading employees...</td></tr>
+            </tbody>
+          </table>
+        </div>
+      </section>
+    </main>
+
+    <script>
+      const state = {
+        employees: [],
+        searchTimer: null
+      };
+
+      const elements = {
+        nav: document.getElementById('sidebar-nav'),
+        avatar: document.getElementById('user-avatar'),
+        userName: document.getElementById('user-name'),
+        userEmail: document.getElementById('user-email'),
+        roleBadge: document.getElementById('role-badge'),
+        logoutBtn: document.getElementById('logout-btn'),
+        statTotal: document.getElementById('stat-total'),
+        statActive: document.getElementById('stat-active'),
+        statInactive: document.getElementById('stat-inactive'),
+        searchInput: document.getElementById('search-input'),
+        genderFilter: document.getElementById('gender-filter'),
+        statusFilter: document.getElementById('status-filter'),
+        resetBtn: document.getElementById('reset-btn'),
+        banner: document.getElementById('status-banner'),
+        tbody: document.getElementById('employees-tbody')
+      };
+
+      function escapeHtml(value) {
+        return String(value ?? '')
+          .replaceAll('&', '&amp;')
+          .replaceAll('<', '&lt;')
+          .replaceAll('>', '&gt;')
+          .replaceAll('"', '&quot;')
+          .replaceAll("'", '&#39;');
+      }
+
+      function showBanner(message, type = 'error') {
+        elements.banner.textContent = message;
+        elements.banner.className = `status-banner visible ${type}`;
+      }
+
+      function clearBanner() {
+        elements.banner.textContent = '';
+        elements.banner.className = 'status-banner';
+      }
+
+      function renderEmployees() {
+        const list = state.employees;
+        elements.statTotal.textContent = String(list.length);
+        elements.statActive.textContent = String(list.filter((e) => e.status === 'Active').length);
+        elements.statInactive.textContent = String(list.filter((e) => e.status === 'Inactive').length);
+
+        if (list.length === 0) {
+          elements.tbody.innerHTML = '<tr><td colspan="7" class="state-box">No employees match the current filters.</td></tr>';
+          return;
+        }
+
+        elements.tbody.innerHTML = list.map((emp) => {
+          const isActive = emp.status === 'Active';
+          const genderLabel = emp.gender === 'M' ? 'Male' : emp.gender === 'F' ? 'Female' : '-';
+          return `
+            <tr>
+              <td class="code-cell">${escapeHtml(emp.empno)}</td>
+              <td>${escapeHtml(emp.lastname)}, ${escapeHtml(emp.firstname)}</td>
+              <td><span class="pill pill-gender">${escapeHtml(genderLabel)}</span></td>
+              <td>${escapeHtml(emp.birthdate || '-')}</td>
+              <td>${escapeHtml(emp.hiredate || '-')}</td>
+              <td>${escapeHtml(emp.sepdate || '-')}</td>
+              <td><span class="pill ${isActive ? 'pill-active' : 'pill-inactive'}">${escapeHtml(emp.status)}</span></td>
+            </tr>
+          `;
+        }).join('');
+      }
+
+      async function loadEmployees() {
+        clearBanner();
+        const params = new URLSearchParams();
+        const search = elements.searchInput.value.trim();
+        const gender = elements.genderFilter.value;
+        const status = elements.statusFilter.value;
+        if (search) params.set('search', search);
+        if (gender) params.set('gender', gender);
+        if (status) params.set('status', status);
+
+        try {
+          const response = await fetch(`/api/employees?${params.toString()}`);
+          if (response.status === 401) {
+            window.location.href = '/login';
+            return;
+          }
+          const data = await response.json();
+          if (!response.ok) {
+            showBanner(data.message || 'Unable to load employees.', 'error');
+            return;
+          }
+          state.employees = Array.isArray(data.employees) ? data.employees : [];
+          renderEmployees();
+        } catch (error) {
+          showBanner('Unable to load employees.', 'error');
+        }
+      }
+
+      async function loadSession() {
+        const response = await fetch('/api/dashboard/modules');
+        if (!response.ok) {
+          window.location.href = '/login';
+          return;
+        }
+        const data = await response.json();
+        const user = data.user || {};
+        elements.userName.textContent = user.name || 'User';
+        elements.userEmail.textContent = user.email || '';
+        elements.avatar.textContent = (user.name || 'U').slice(0, 1).toUpperCase();
+        elements.roleBadge.textContent = user.role || 'user';
+
+        const modules = Array.isArray(data.modules) ? data.modules : [];
+        const links = ['<a href="/dashboard">Dashboard</a>'];
+        for (const mod of modules) {
+          const isCurrent = mod.href === '/employees' ? ' aria-current="page"' : '';
+          links.push(`<a href="${escapeHtml(mod.href)}"${isCurrent}>${escapeHtml(mod.label)}</a>`);
+        }
+        elements.nav.innerHTML = links.join('');
+      }
+
+      elements.searchInput.addEventListener('input', () => {
+        clearTimeout(state.searchTimer);
+        state.searchTimer = setTimeout(loadEmployees, 200);
+      });
+      elements.genderFilter.addEventListener('change', loadEmployees);
+      elements.statusFilter.addEventListener('change', loadEmployees);
+      elements.resetBtn.addEventListener('click', () => {
+        elements.searchInput.value = '';
+        elements.genderFilter.value = '';
+        elements.statusFilter.value = 'Active';
+        clearBanner();
+        loadEmployees();
+      });
+      elements.logoutBtn.addEventListener('click', async () => {
+        await fetch('/api/auth/logout', { method: 'POST' });
+        window.location.href = '/login';
+      });
+
+      (async () => {
+        await loadSession();
+        await loadEmployees();
+      })();
+    </script>
+  </body>
+</html>
