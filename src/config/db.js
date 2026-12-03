@@ -2232,6 +2232,38 @@ async function updateEmployee(empno, { lastname, firstname, gender, birthdate, h
   return { ...target };
 }
 
+async function setEmployeeStatus(empno, status, sepdate = null) {
+  const normalizedNo = normalizeEmpNo(empno);
+  const isInactive = String(status || '').trim().toLowerCase() === 'inactive';
+  const normalizedStatus = isInactive ? 'Inactive' : 'Active';
+  const finalSepDate = isInactive
+    ? (formatOptionalDate(sepdate) || new Date().toISOString().slice(0, 10))
+    : null;
+
+  if (dbStatus === 'connected') {
+    const result = await pool.query(
+      `UPDATE employee
+       SET status = $2,
+           sepdate = $3,
+           stamp = NOW()
+       WHERE UPPER(empno) = $1
+       RETURNING empno, lastname, firstname, gender, birthdate, hiredate, sepdate,
+                 COALESCE(status, 'Active') AS status, stamp`,
+      [normalizedNo, normalizedStatus, finalSepDate]
+    );
+    return result.rows[0] ? employeeRowToRecord(result.rows[0]) : null;
+  }
+
+  const target = inMemoryEmployees.find((item) => normalizeEmpNo(item.empno) === normalizedNo);
+  if (!target) {
+    return null;
+  }
+  target.status = normalizedStatus;
+  target.sepdate = finalSepDate;
+  target.stamp = new Date().toISOString();
+  return { ...target };
+}
+
 module.exports = {
   pool,
   connectDatabase,
@@ -2288,5 +2320,6 @@ module.exports = {
   listEmployees,
   getEmployeeByNo,
   createEmployee,
-  updateEmployee
+  updateEmployee,
+  setEmployeeStatus
 };

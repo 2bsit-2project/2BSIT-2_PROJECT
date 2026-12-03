@@ -62,6 +62,11 @@
       .btn-primary:disabled { opacity: 0.6; cursor: not-allowed; }
       .btn-secondary { height: 36px; border: 1px solid #cbd5e1; border-radius: 8px; padding: 0 12px; background: #fff; color: var(--text); font: inherit; font-size: 0.8rem; font-weight: 600; cursor: pointer; }
       .btn-secondary:hover { background: #eff6ff; border-color: #93c5fd; color: var(--primary); }
+      .btn-danger { height: 36px; border: 1px solid #fecaca; border-radius: 8px; padding: 0 12px; background: #fef2f2; color: var(--danger); font: inherit; font-size: 0.8rem; font-weight: 600; cursor: pointer; }
+      .btn-danger:hover { background: #fee2e2; border-color: #fca5a5; }
+      .btn-restore { height: 36px; border: 1px solid #bbf7d0; border-radius: 8px; padding: 0 12px; background: #f0fdf4; color: var(--success); font: inherit; font-size: 0.8rem; font-weight: 600; cursor: pointer; }
+      .btn-restore:hover { background: #dcfce7; border-color: #86efac; }
+      .action-group { display: flex; gap: 8px; flex-wrap: wrap; }
       .stat-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 14px; margin-bottom: 20px; }
       .stat-card { border: 1px solid var(--border); border-radius: 12px; padding: 14px 16px; background: var(--panel); box-shadow: 0 6px 16px rgba(34,49,72,0.04); }
       .stat-label { color: var(--muted); font-size: 0.74rem; font-weight: 600; }
@@ -330,11 +335,23 @@
         }
 
         const allowEdit = can('employees.edit');
+        const allowDelete = can('employees.delete');
         elements.tbody.innerHTML = list.map((emp) => {
           const isActive = emp.status === 'Active';
           const genderLabel = emp.gender === 'M' ? 'Male' : emp.gender === 'F' ? 'Female' : '-';
-          const actionCell = allowEdit
-            ? `<button class="btn-secondary" type="button" data-action="edit" data-empno="${escapeHtml(emp.empno)}">Edit</button>`
+          const buttons = [];
+          if (allowEdit) {
+            buttons.push(`<button class="btn-secondary" type="button" data-action="edit" data-empno="${escapeHtml(emp.empno)}">Edit</button>`);
+          }
+          if (allowDelete) {
+            if (isActive) {
+              buttons.push(`<button class="btn-danger" type="button" data-action="delete" data-empno="${escapeHtml(emp.empno)}">Deactivate</button>`);
+            } else {
+              buttons.push(`<button class="btn-restore" type="button" data-action="restore" data-empno="${escapeHtml(emp.empno)}">Restore</button>`);
+            }
+          }
+          const actionCell = buttons.length > 0
+            ? `<div class="action-group">${buttons.join('')}</div>`
             : '<span class="field-hint">View only</span>';
           return `
             <tr>
@@ -448,13 +465,51 @@
         }
       });
 
-      elements.tbody.addEventListener('click', (event) => {
-        const button = event.target.closest('button[data-action="edit"]');
+      elements.tbody.addEventListener('click', async (event) => {
+        const button = event.target.closest('button[data-action]');
         if (!button) return;
+        const action = button.dataset.action;
         const emp = state.employees.find((item) => item.empno === button.dataset.empno);
         if (!emp) return;
         clearBanner();
-        openEditForm(emp);
+
+        if (action === 'edit') {
+          openEditForm(emp);
+          return;
+        }
+        if (action === 'delete') {
+          const today = new Date().toISOString().slice(0, 10);
+          const sepdate = window.prompt(
+            `Enter separation date (YYYY-MM-DD) to deactivate ${emp.lastname}, ${emp.firstname} (${emp.empno}):`,
+            today
+          );
+          if (sepdate === null) return;
+          const res = await fetch(`/api/employees/${encodeURIComponent(emp.empno)}`, {
+            method: 'DELETE',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ sepdate: sepdate.trim() })
+          });
+          const data = await res.json();
+          if (!res.ok) {
+            showBanner(data.message || 'Unable to deactivate employee.', 'error');
+            return;
+          }
+          showBanner(data.message || 'Employee deactivated.', 'success');
+          await loadEmployees();
+          return;
+        }
+        if (action === 'restore') {
+          const res = await fetch(`/api/employees/${encodeURIComponent(emp.empno)}/restore`, {
+            method: 'PATCH'
+          });
+          const data = await res.json();
+          if (!res.ok) {
+            showBanner(data.message || 'Unable to restore employee.', 'error');
+            return;
+          }
+          showBanner(data.message || 'Employee restored.', 'success');
+          await loadEmployees();
+        }
       });
 
       elements.searchInput.addEventListener('input', () => {

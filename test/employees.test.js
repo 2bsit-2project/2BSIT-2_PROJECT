@@ -193,6 +193,33 @@ test('employee list supports search, gender and status filters, and permission c
       hiredate: '2020-01-01'
     }, superCookie);
     assert.equal(editMissing.status, 404);
+
+    assert.equal((await requestJson(`${baseUrl}/api/employees/00070`, 'DELETE', { sepdate: '2024-12-01' }, adminCookie)).status, 403);
+    assert.equal((await requestJson(`${baseUrl}/api/employees/00070/restore`, 'PATCH', undefined, adminCookie)).status, 403);
+
+    const badSepDate = await requestJson(`${baseUrl}/api/employees/00070`, 'DELETE', { sepdate: '2020-01-01' }, superCookie);
+    assert.equal(badSepDate.status, 400);
+
+    const deactivateExplicit = await requestJson(`${baseUrl}/api/employees/00070`, 'DELETE', { sepdate: '2024-12-01' }, superCookie);
+    assert.equal(deactivateExplicit.status, 200);
+    const deactivatedExplicit = (await deactivateExplicit.json()).employee;
+    assert.equal(deactivatedExplicit.status, 'Inactive');
+    assert.equal(deactivatedExplicit.sepdate, '2024-12-01');
+
+    const deactivateDefault = await requestJson(`${baseUrl}/api/employees/00071`, 'DELETE', {}, superCookie);
+    assert.equal(deactivateDefault.status, 200);
+    const deactivatedDefault = (await deactivateDefault.json()).employee;
+    assert.equal(deactivatedDefault.status, 'Inactive');
+    assert.match(deactivatedDefault.sepdate, /^\d{4}-\d{2}-\d{2}$/);
+
+    const restoreResp = await requestJson(`${baseUrl}/api/employees/00070/restore`, 'PATCH', undefined, superCookie);
+    assert.equal(restoreResp.status, 200);
+    const restored = (await restoreResp.json()).employee;
+    assert.equal(restored.status, 'Active');
+    assert.equal(restored.sepdate, null);
+
+    assert.equal((await requestJson(`${baseUrl}/api/employees/99999`, 'DELETE', {}, superCookie)).status, 404);
+    assert.equal((await requestJson(`${baseUrl}/api/employees/99999/restore`, 'PATCH', undefined, superCookie)).status, 404);
   } finally {
     await new Promise((resolve) => server.close(resolve));
   }
