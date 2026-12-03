@@ -128,7 +128,6 @@ test('department list, CRUD, soft delete/restore, and permission checks work end
     const notFound = await fetch(`${baseUrl}/api/departments/ZZZZZ`, { headers: { Cookie: superCookie } });
     assert.equal(notFound.status, 404);
 
-    // Regular user cannot access departments
     const regularEmail = 'dept-regular@example.com';
     const regRegister = await requestJson(`${baseUrl}/api/users`, 'POST', {
       name: 'Regular Employee',
@@ -150,7 +149,6 @@ test('department list, CRUD, soft delete/restore, and permission checks work end
     assert.equal((await fetch(`${baseUrl}/departments`, { headers: { Cookie: regCookie } })).status, 403);
     assert.equal((await fetch(`${baseUrl}/api/departments`, { headers: { Cookie: regCookie } })).status, 403);
 
-    // Admin with view-only permission cannot create, edit, or delete
     await setUserPermissions(admin.id, ['departments.view']);
     const adminLogin = await requestJson(`${baseUrl}/api/auth/login`, 'POST', {
       email: process.env.ADMIN_EMAIL,
