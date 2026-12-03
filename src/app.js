@@ -266,6 +266,30 @@ app.get('/employees', requireAuthenticatedPage, requireModulePage('employees.vie
   res.sendFile(path.join(__dirname, '..', 'public', 'employees.html'));
 });
 
+app.get('/employees/:empno', requireAuthenticatedPage, requireModulePage('employees.view', ['admin', 'superadmin']), (req, res) => {
+  res.sendFile(path.join(__dirname, '..', 'public', 'employee-profile.html'));
+});
+
+app.get('/api/employees/:empno/profile', requireDelegatedPermission('employees.view'), async (req, res) => {
+  try {
+    const employee = await getEmployeeByNo(req.params.empno);
+    if (!employee) {
+      return res.status(404).json({ message: 'Employee not found.' });
+    }
+    const timeline = await listJobHistory(employee.empno);
+    const currentPosition = timeline[0] || null;
+    return res.json({
+      employee,
+      currentPosition,
+      timeline,
+      permissions: getUserPermissions(req.permissionActor)
+    });
+  } catch (error) {
+    console.error('Unable to load employee profile:', error.message);
+    return res.status(500).json({ message: 'Unable to load employee profile.' });
+  }
+});
+
 app.get('/api/employees', requireDelegatedPermission('employees.view'), async (req, res) => {
   try {
     const search = String(req.query.search ?? req.query.q ?? '').trim();

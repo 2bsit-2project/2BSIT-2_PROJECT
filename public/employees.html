@@ -420,8 +420,8 @@
             : '<span class="field-hint">View only</span>';
           return `
             <tr>
-              <td class="code-cell">${escapeHtml(emp.empno)}</td>
-              <td>${escapeHtml(emp.lastname)}, ${escapeHtml(emp.firstname)}</td>
+              <td class="code-cell"><a href="/employees/${encodeURIComponent(emp.empno)}" style="color: inherit; text-decoration: none;">${escapeHtml(emp.empno)}</a></td>
+              <td><a href="/employees/${encodeURIComponent(emp.empno)}" style="color: var(--primary); font-weight: 600; text-decoration: none;">${escapeHtml(emp.lastname)}, ${escapeHtml(emp.firstname)}</a></td>
               <td><span class="pill pill-gender">${escapeHtml(genderLabel)}</span></td>
               <td>${escapeHtml(emp.birthdate || '-')}</td>
               <td>${escapeHtml(emp.hiredate || '-')}</td>
