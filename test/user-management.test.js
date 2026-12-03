@@ -7,19 +7,6 @@ process.env.ADMIN_PASSWORD = 'admin-test-password';
 process.env.SUPERADMIN_EMAIL = `test-superadmin-${Date.now()}@example.com`;
 process.env.SUPERADMIN_PASSWORD = 'superadmin-test-password';
 
-
-
-process.env.SUPERADMIN_EMAIL = `test-superadmin-${Date.now()}@example.com`;
-process.env.SUPERADMIN_PASSWORD = 'superadmin-test-password';
-
-
-
-process.env.SUPERADMIN_EMAIL = `test-superadmin-${Date.now()}@example.com`;
-process.env.SUPERADMIN_PASSWORD = 'superadmin-test-password';
-
-
-
-
 const { app } = require('../src/app');
 const {
   ensureAdminUser,
@@ -60,33 +47,15 @@ test('admin can manage users while regular users cannot', async () => {
     assert.equal(anonymousDashboard.headers.get('location'), '/login');
     const anonymousDashboardModules = await fetch(`${baseUrl}/api/dashboard/modules`);
     assert.equal(anonymousDashboardModules.status, 401);
-    const page = await fetch(`${baseUrl}/admin/users`, { redirect: 'manual' });
-    assert.equal(page.status, 302);
+    const anonymousAdminPage = await fetch(`${baseUrl}/admin/users`, { redirect: 'manual' });
+    assert.equal(anonymousAdminPage.status, 302);
     const anonymousSuperAdminPage = await fetch(`${baseUrl}/superadmin/users`, { redirect: 'manual' });
     assert.equal(anonymousSuperAdminPage.status, 302);
-
-    const page = await fetch(`${baseUrl}/admin/users`);
-    assert.equal(page.status, 200);
-    assert.match(await page.text(), /User management/);
-
-    const superAdminPage = await fetch(`${baseUrl}/superadmin/users`);
-    assert.equal(superAdminPage.status, 200);
-    assert.match(await superAdminPage.text(), /Superadmin console/);
-
 
     const anonymousList = await fetch(`${baseUrl}/api/admin/users`);
     assert.equal(anonymousList.status, 401);
     const anonymousSuperAdminList = await fetch(`${baseUrl}/api/superadmin/users`);
     assert.equal(anonymousSuperAdminList.status, 401);
-
-
-
-
-    const anonymousList = await fetch(`${baseUrl}/api/admin/users`);
-    assert.equal(anonymousList.status, 401);
-
-
-
     const anonymousLegacyList = await fetch(`${baseUrl}/api/users`);
     assert.equal(anonymousLegacyList.status, 401);
 
@@ -114,15 +83,12 @@ test('admin can manage users while regular users cannot', async () => {
       headers: { Cookie: adminCookie }
     });
     assert.equal(allowedAdminPage.status, 200);
+    assert.match(await allowedAdminPage.text(), /User management/);
     const deniedAccountPage = await fetch(`${baseUrl}/superadmin/users`, {
       headers: { Cookie: adminCookie },
       redirect: 'manual'
     });
     assert.equal(deniedAccountPage.status, 403);
-
-
-    const adminUser = (await adminLogin.json()).user;
-
     const selfRights = await fetch(`${baseUrl}/api/users/${adminUser.id}/permissions`, {
       headers: { Cookie: adminCookie }
     });
@@ -154,12 +120,12 @@ test('admin can manage users while regular users cannot', async () => {
 
 
     const superAdminEmail = `hidden-superadmin-${Date.now()}@example.com`;
-    const superAdmin = await ensureSuperAdminUser(superAdminEmail, 'superadmin-test-password');
+    const hiddenSuperAdmin = await ensureSuperAdminUser(superAdminEmail, 'superadmin-test-password');
 
 
 
     const managedUsers = await listManagedUsers();
-    assert.equal(managedUsers.some((user) => user.id === superAdmin.id), false);
+    assert.equal(managedUsers.some((user) => user.id === hiddenSuperAdmin.id), false);
 
     const duplicateUserResponse = await postJson(`${baseUrl}/api/admin/users`, {
       name: 'Duplicate User',
@@ -432,18 +398,7 @@ test('admin can manage users while regular users cannot', async () => {
         Cookie: adminCookie
       },
 
-      body: JSON.stringify({ name: 'Changed Superadmin', email: process.env.SUPERADMIN_EMAIL })
-
-
-      body: JSON.stringify({ name: 'Changed Superadmin', email: process.env.SUPERADMIN_EMAIL })
-
-
-      body: JSON.stringify({ name: 'Changed Superadmin', email: process.env.SUPERADMIN_EMAIL })
-
       body: JSON.stringify({ name: 'Changed Superadmin', email: superAdminEmail })
-
-
-
     });
     assert.equal(hiddenSuperadminUpdate.status, 404);
 
@@ -517,12 +472,6 @@ test('admin can manage users while regular users cannot', async () => {
     });
     assert.equal(unblockResponse.status, 200);
     assert.equal((await unblockResponse.json()).user.isBlocked, false);
-
-
-
-
-    const adminUser = (await adminLogin.json()).user;
-
 
     const selfBlockResponse = await fetch(`${baseUrl}/api/admin/users/${adminUser.id}/block`, {
       method: 'PATCH',

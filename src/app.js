@@ -23,17 +23,6 @@ const {
   setUserRole,
   setUserPermissions,
 
-
-  approvePendingUser,
-  setUserRole,
-  setUserPermissions,
-
-  approvePendingUser,
-  setUserRole,
-
-
-
-
   updateManagedUser,
   setUserBlocked,
   updateUserPassword,
@@ -43,7 +32,8 @@ const {
 
   createSession,
   getSession,
-  deleteSession
+  deleteSession,
+  updateUserStatus
 } = require('./config/db');
 
 const {
@@ -54,39 +44,9 @@ const {
 
   getUserPermissions,
   getDashboardModules
-
-  getUserPermissions
-
 } = require('./config/permissions');
 const { hashPassword, verifyPassword } = require('./config/security');
 const { emailConfigured, sendPasswordResetEmail } = require('./config/email');
-
-
-
-
-const { hashPassword, verifyPassword } = require('./config/security');
-const { emailConfigured, sendPasswordResetEmail } = require('./config/email');
-
-
-
-  getUserById,
-  getUserByEmail,
-  createUser,
-  updateUserPassword,
-
-  createSession,
-  getSession,
-  deleteSession,
-  updateUserStatus
-} = require('./config/db');
-const { hashPassword, verifyPassword } = require('./config/security');
-
-const { emailConfigured, sendPasswordResetEmail } = require('./config/email');
-
-
-
-
-
 
 const app = express();
 let activePort = PORT;
@@ -158,22 +118,6 @@ const SESSION_COOKIE = 'infoman_session';
 const SESSION_DURATION_MS = 7 * 24 * 60 * 60 * 1000;
 
 const PASSWORD_RESET_DURATION_MS = 60 * 60 * 1000;
-
-
-
-const PASSWORD_RESET_DURATION_MS = 60 * 60 * 1000;
-
-
-
-const PASSWORD_RESET_DURATION_MS = 60 * 60 * 1000;
-
-
-
-const PASSWORD_RESET_DURATION_MS = 60 * 60 * 1000;
-
-
-
-
 
 function getSessionToken(req) {
   const cookieHeader = req.headers.cookie || '';
@@ -332,25 +276,6 @@ function isValidEmail(email) {
 }
 
 
-app.get('/api', (req, res) => {
-
-
-app.get('/', (req, res) => {
-
-  res.json({
-    name: 'InfoMan',
-    status: 'ok',
-    environment: NODE_ENV,
-    port: activePort,
-    message: 'Project scaffold is ready.',
-    registration: {
-      endpoint: '/api/users',
-      form: '/register'
-    }
-  });
-});
-
-
 app.get('/', (req, res) => {
   res.sendFile(path.join(__dirname, '..', 'public', 'homepage.html'));
 });
@@ -425,17 +350,6 @@ app.get(
   res.sendFile(path.join(__dirname, '..', 'public', 'superadmin-users.html'));
   }
 );
-
-app.get('/admin/users', (req, res) => {
-  res.sendFile(path.join(__dirname, '..', 'public', 'admin-users.html'));
-});
-
-
-app.get('/superadmin/users', (req, res) => {
-  res.sendFile(path.join(__dirname, '..', 'public', 'superadmin-users.html'));
-});
-
-
 
 app.get('/api/auth/session', async (req, res) => {
   try {
@@ -582,21 +496,6 @@ app.get(['/api/users', '/users'], requireAdminPermission('users.view'), async (r
 
 
 
-
-app.get(['/api/users', '/users'], requireAdmin, async (req, res) => {
-  try {
-    const status = req.query.status ? String(req.query.status).trim().toLowerCase() : null;
-    const items = await listManagedUsers(status);
-
-
-app.get(['/api/users', '/users'], async (req, res) => {
-  try {
-    const status = req.query.status ? String(req.query.status).trim().toLowerCase() : null;
-    const items = await listUsers(status);
-
-
-
-
     res.json({
       count: items.length,
       users: items.map(toResponseShape)
@@ -610,27 +509,6 @@ app.get(['/api/users', '/users'], async (req, res) => {
 app.get(['/api/users/pending', '/users/pending'], requireAdminPermission('users.view'), async (req, res) => {
   try {
     const items = await listManagedUsers('pending');
-
-
-app.get(['/api/users/pending', '/users/pending'], requireAdminPermission('users.view'), async (req, res) => {
-  try {
-    const items = await listManagedUsers('pending');
-
-app.get(['/api/users/pending', '/users/pending'], requireAdmin, async (req, res) => {
-  try {
-    const items = await listManagedUsers('pending');
-
-
-app.get(['/api/users/pending', '/users/pending'], requireAdmin, async (req, res) => {
-  try {
-    const items = await listManagedUsers('pending');
-
-app.get(['/api/users/pending', '/users/pending'], async (req, res) => {
-  try {
-    const items = await listUsers('pending');
-
-
-
 
     res.json({
       count: items.length,
@@ -646,22 +524,6 @@ app.get('/api/users/:id', requireAdminPermission('users.view'), async (req, res)
   try {
     const user = await getUserById(req.params.id);
     if (!user || String(user.role || 'user').toLowerCase() === 'superadmin') {
-
-
-
-
-app.get('/api/users/:id', requireAdmin, async (req, res) => {
-  try {
-    const user = await getUserById(req.params.id);
-    if (!user || String(user.role || 'user').toLowerCase() === 'superadmin') {
-
-app.get('/api/users/:id', async (req, res) => {
-  try {
-    const user = await getUserById(req.params.id);
-    if (!user) {
-
-
-
 
       return res.status(404).json({ message: 'User not found.' });
     }
@@ -721,14 +583,6 @@ app.post(['/api/users', '/api/users/register', '/api/register', '/users/register
 
 
 app.get('/api/admin/users', requireAdminPermission('users.view'), async (req, res) => {
-
-
-app.get('/api/admin/users', requireAdminPermission('users.view'), async (req, res) => {
-
-
-app.get('/api/admin/users', requireAdmin, async (req, res) => {
-
-
   try {
     const users = await listManagedUsers();
     return res.json({ count: users.length, users: users.map(toResponseShape) });
@@ -740,13 +594,6 @@ app.get('/api/admin/users', requireAdmin, async (req, res) => {
 
 
 app.post('/api/admin/users', requireAdminPermission('users.create'), async (req, res) => {
-
-
-app.post('/api/admin/users', requireAdminPermission('users.create'), async (req, res) => {
-
-app.post('/api/admin/users', requireAdmin, async (req, res) => {
-
-
   try {
     const name = String((req.body && req.body.name) || '').trim();
     const email = String((req.body && req.body.email) || '').trim();
@@ -774,13 +621,6 @@ app.post('/api/admin/users', requireAdmin, async (req, res) => {
 
 
 app.patch('/api/admin/users/:id', requireAdminPermission('users.edit'), async (req, res) => {
-
-
-app.patch('/api/admin/users/:id', requireAdminPermission('users.edit'), async (req, res) => {
-
-app.patch('/api/admin/users/:id', requireAdmin, async (req, res) => {
-
-
   try {
     const name = String((req.body && req.body.name) || '').trim();
     const email = String((req.body && req.body.email) || '').trim();
@@ -804,13 +644,6 @@ app.patch('/api/admin/users/:id', requireAdmin, async (req, res) => {
 
 
 app.patch('/api/admin/users/:id/block', requireAdminPermission('users.block'), async (req, res) => {
-
-
-app.patch('/api/admin/users/:id/block', requireAdminPermission('users.block'), async (req, res) => {
-
-app.patch('/api/admin/users/:id/block', requireAdmin, async (req, res) => {
-
-
   try {
     const isBlocked = req.body && req.body.isBlocked;
     if (typeof isBlocked !== 'boolean') {
@@ -837,14 +670,6 @@ app.patch('/api/admin/users/:id/block', requireAdmin, async (req, res) => {
 
 
 app.get('/api/superadmin/users', requireDelegatedPermission('accounts.view'), async (req, res) => {
-
-
-app.get('/api/superadmin/users', requireDelegatedPermission('accounts.view'), async (req, res) => {
-
-
-app.get('/api/superadmin/users', requireSuperAdmin, async (req, res) => {
-
-
   try {
     const users = await listManagedUsers();
     return res.json({
@@ -859,13 +684,6 @@ app.get('/api/superadmin/users', requireSuperAdmin, async (req, res) => {
 
 
 app.patch('/api/superadmin/users/:id/approve', requireDelegatedPermission('accounts.approve'), async (req, res) => {
-
-
-app.patch('/api/superadmin/users/:id/approve', requireDelegatedPermission('accounts.approve'), async (req, res) => {
-
-app.patch('/api/superadmin/users/:id/approve', requireSuperAdmin, async (req, res) => {
-
-
   try {
     const user = await approvePendingUser(req.params.id);
     if (!user) {
@@ -884,9 +702,6 @@ app.patch('/api/superadmin/users/:id/role', (req, res, next) => {
   const requiredPermission = requestedRole === 'user' ? 'roles.remove_admin' : 'roles.assign_admin';
   return requireDelegatedPermission(requiredPermission)(req, res, next);
 }, async (req, res) => {
-
-
-app.patch('/api/superadmin/users/:id/role', requireSuperAdmin, async (req, res) => {
 
 
   try {
@@ -912,10 +727,6 @@ app.patch('/api/superadmin/users/:id/role', requireSuperAdmin, async (req, res) 
       : [];
     const user = await setUserRole(req.params.id, role, permissions);
 
-
-    const user = await setUserRole(req.params.id, role);
-
-
     if (!user) {
       return res.status(404).json({ message: 'Active user not found.' });
     }
@@ -931,13 +742,6 @@ app.patch('/api/superadmin/users/:id/role', requireSuperAdmin, async (req, res) 
 
 
 app.patch('/api/superadmin/users/:id/block', requireDelegatedPermission('accounts.block'), async (req, res) => {
-
-
-app.patch('/api/superadmin/users/:id/block', requireDelegatedPermission('accounts.block'), async (req, res) => {
-
-app.patch('/api/superadmin/users/:id/block', requireSuperAdmin, async (req, res) => {
-
-
   try {
     const isBlocked = req.body && req.body.isBlocked;
     if (typeof isBlocked !== 'boolean') {
@@ -963,13 +767,6 @@ app.patch('/api/superadmin/users/:id/block', requireSuperAdmin, async (req, res)
 
 
 app.patch('/api/users/:id/status', requireDelegatedPermission('accounts.approve'), async (req, res) => {
-
-
-app.patch('/api/users/:id/status', requireDelegatedPermission('accounts.approve'), async (req, res) => {
-
-app.patch('/api/users/:id/status', requireSuperAdmin, async (req, res) => {
-
-
   try {
     const requestedStatus = req.body && req.body.status ? String(req.body.status).trim().toLowerCase() : 'pending';
     if (requestedStatus !== 'active') {
@@ -1054,11 +851,11 @@ app.put('/api/users/:id/permissions', requireDelegatedPermission('rights.manage'
   } catch (error) {
     console.error('Unable to update administrator rights:', error.message);
     return res.status(500).json({ message: 'Unable to update administrator rights.' });
+  }
+});
 
 
 app.patch('/api/users/:id/status', requireAdmin, async (req, res) => {
-
-app.patch('/api/users/:id/status', async (req, res) => {
 
   try {
     const requestedStatus = req.body && req.body.status ? String(req.body.status).trim().toLowerCase() : 'pending';
@@ -1115,18 +912,3 @@ module.exports = {
   getServerPort: () => activePort
 
 };
-
-
-};
-
-
-};
-
-
-};
-
-};
-
-
-
-

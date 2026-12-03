@@ -5,7 +5,7 @@ const {
   DB_NAME,
   DB_USER,
   DB_PASSWORD,
-
+  DB_SSL,
   NODE_ENV,
   ADMIN_EMAIL,
   ADMIN_PASSWORD,
@@ -19,28 +19,13 @@ const {
   normalizePermissions
 } = require('./permissions');
 
-
-
-
-  NODE_ENV,
-  ADMIN_EMAIL,
-  ADMIN_PASSWORD
-
-  NODE_ENV
-
-
-} = require('./env');
-const { hashPassword } = require('./security');
-
-
-
 const pool = new Pool({
   host: DB_HOST,
   port: DB_PORT,
   database: DB_NAME,
   user: DB_USER,
   password: DB_PASSWORD,
-  ssl: NODE_ENV === 'production' ? { rejectUnauthorized: false } : false,
+  ssl: DB_SSL || NODE_ENV === 'production' ? { rejectUnauthorized: false } : false,
   max: 10,
   idleTimeoutMillis: 30000,
   connectionTimeoutMillis: 5000
@@ -52,18 +37,6 @@ let inMemoryUsers = [];
 const inMemorySessions = new Map();
 
 const inMemoryPasswordResets = new Map();
-
-
-const inMemoryPasswordResets = new Map();
-
-
-const inMemoryPasswordResets = new Map();
-
-
-const inMemoryPasswordResets = new Map();
-
-
-
 
 let nextUserId = 1;
 
@@ -87,18 +60,6 @@ async function initializeDatabase() {
     await pool.query('ALTER TABLE users ADD COLUMN IF NOT EXISTS is_blocked BOOLEAN NOT NULL DEFAULT FALSE');
 
     await pool.query('ALTER TABLE users ADD COLUMN IF NOT EXISTS permissions JSONB');
-
-
-    await pool.query('ALTER TABLE users ADD COLUMN IF NOT EXISTS permissions JSONB');
-
-
-
-        created_at TIMESTAMP WITH TIME ZONE DEFAULT NOW()
-      );
-    `);
-
-
-
 
     await pool.query(`
       CREATE TABLE IF NOT EXISTS user_sessions (
@@ -137,7 +98,6 @@ async function initializeDatabase() {
 }
 
 async function connectDatabase() {
-
   if (
     ADMIN_EMAIL && SUPERADMIN_EMAIL
     && ADMIN_EMAIL.trim().toLowerCase() === SUPERADMIN_EMAIL.trim().toLowerCase()
@@ -145,49 +105,17 @@ async function connectDatabase() {
     throw new Error('ADMIN_EMAIL and SUPERADMIN_EMAIL must be different accounts.');
   }
 
-
   try {
     await pool.query('SELECT 1');
     const initialized = await initializeDatabase();
     if (!initialized) {
-
       await ensureAdminUser(ADMIN_EMAIL, ADMIN_PASSWORD);
       await ensureSuperAdminUser(SUPERADMIN_EMAIL, SUPERADMIN_PASSWORD);
-
-
-      await ensureAdminUser(ADMIN_EMAIL, ADMIN_PASSWORD);
-      await ensureSuperAdminUser(SUPERADMIN_EMAIL, SUPERADMIN_PASSWORD);
-
-
-      await ensureAdminUser(ADMIN_EMAIL, ADMIN_PASSWORD);
-      await ensureSuperAdminUser(SUPERADMIN_EMAIL, SUPERADMIN_PASSWORD);
-
-
-      await ensureAdminUser(ADMIN_EMAIL, ADMIN_PASSWORD);
-
-
-
       return false;
     }
 
     await ensureAdminUser(ADMIN_EMAIL, ADMIN_PASSWORD);
-
     await ensureSuperAdminUser(SUPERADMIN_EMAIL, SUPERADMIN_PASSWORD);
-
-
-    await ensureSuperAdminUser(SUPERADMIN_EMAIL, SUPERADMIN_PASSWORD);
-
-
-    await ensureSuperAdminUser(SUPERADMIN_EMAIL, SUPERADMIN_PASSWORD);
-
-
-      return false;
-    }
-
-
-
-
-
     console.log('Database connected successfully.');
     return true;
   } catch (error) {
@@ -202,20 +130,6 @@ async function connectDatabase() {
     } catch (adminError) {
       console.error('Unable to initialize configured privileged accounts:', adminError.message);
     }
-
-
-
-
-    try {
-      await ensureAdminUser(ADMIN_EMAIL, ADMIN_PASSWORD);
-    } catch (adminError) {
-      console.error('Unable to initialize the configured admin account:', adminError.message);
-    }
-
-
-
-
-
     return false;
   }
 }
@@ -404,26 +318,8 @@ async function createUser(rawUser) {
       }
 
       const result = await pool.query(
-
         `INSERT INTO users (name, email, username, password, status, role, is_blocked, permissions)
          VALUES ($1, $2, $3, $4, $5, 'user', FALSE, '[]'::jsonb)
-
-
-        `INSERT INTO users (name, email, username, password, status, role, is_blocked, permissions)
-         VALUES ($1, $2, $3, $4, $5, 'user', FALSE, '[]'::jsonb)
-
-        `INSERT INTO users (name, email, username, password, status, role, is_blocked)
-         VALUES ($1, $2, $3, $4, $5, 'user', FALSE)
-
-
-
-      const result = await pool.query(
-        `INSERT INTO users (name, email, username, password, status)
-         VALUES ($1, $2, $3, $4, $5)
-
-
-
-
          RETURNING *;`,
         [name, email, username, passwordHash, status]
       );
@@ -490,29 +386,14 @@ async function ensurePrivilegedUser(email, password, role) {
     return null;
   }
   if (!normalizedEmail || adminPassword.length < 8) {
-
     const roleLabel = role === 'superadmin' ? 'SUPERADMIN' : 'ADMIN';
     throw new Error(`Set both ${roleLabel}_EMAIL and a ${roleLabel}_PASSWORD of at least 8 characters.`);
-
-
-    const roleLabel = role === 'superadmin' ? 'SUPERADMIN' : 'ADMIN';
-    throw new Error(`Set both ${roleLabel}_EMAIL and a ${roleLabel}_PASSWORD of at least 8 characters.`);
-
-
-    const roleLabel = role === 'superadmin' ? 'SUPERADMIN' : 'ADMIN';
-    throw new Error(`Set both ${roleLabel}_EMAIL and a ${roleLabel}_PASSWORD of at least 8 characters.`);
-
-    throw new Error('Set both ADMIN_EMAIL and an ADMIN_PASSWORD of at least 8 characters.');
-
-
-
   }
 
   if (dbStatus === 'connected') {
     const existing = await pool.query('SELECT * FROM users WHERE LOWER(email) = $1', [normalizedEmail]);
     if (existing.rows[0]) {
       const result = await pool.query(
-
         `UPDATE users
          SET role = $1, status = 'active', is_blocked = FALSE,
              permissions = CASE
@@ -523,25 +404,12 @@ async function ensurePrivilegedUser(email, password, role) {
              END
          WHERE id = $2 RETURNING *`,
         [role, existing.rows[0].id, JSON.stringify(DEFAULT_ADMIN_PERMISSIONS)]
-
-
-
-        "UPDATE users SET role = $1, status = 'active', is_blocked = FALSE WHERE id = $2 RETURNING *",
-
-        'UPDATE users SET role = $1 WHERE id = $2 RETURNING *',
-
-        [role, existing.rows[0].id]
-
-
       );
       return userRowToRecord(result.rows[0]);
     }
 
     const passwordHash = await hashPassword(adminPassword);
     const result = await pool.query(
-
-
-
       `INSERT INTO users (name, email, username, password, status, role, is_blocked, permissions)
        VALUES ($1, $2, $2, $3, 'active', $4, FALSE, $5::jsonb)
        RETURNING *`,
@@ -552,23 +420,12 @@ async function ensurePrivilegedUser(email, password, role) {
         role,
         JSON.stringify(role === 'admin' ? DEFAULT_ADMIN_PERMISSIONS : [])
       ]
-
-
-      `INSERT INTO users (name, email, username, password, status, role, is_blocked)
-       VALUES ($1, $2, $2, $3, 'active', $4, FALSE)
-       RETURNING *`,
-      [role === 'admin' ? 'Administrator' : 'Superadmin', normalizedEmail, passwordHash, role]
-
-
     );
     return userRowToRecord(result.rows[0]);
   }
 
   const existing = inMemoryUsers.find((user) => user.email.toLowerCase() === normalizedEmail);
   if (existing) {
-
-
-
     const wasAdmin = existing.role === 'admin';
     existing.role = role;
     existing.status = 'active';
@@ -576,15 +433,6 @@ async function ensurePrivilegedUser(email, password, role) {
     if (role === 'admin' && (!wasAdmin || !Array.isArray(existing.permissions))) {
       existing.permissions = [...DEFAULT_ADMIN_PERMISSIONS];
     }
-
-
-    existing.role = role;
-
-    existing.status = 'active';
-    existing.isBlocked = false;
-
-
-
     return { ...existing };
   }
 
@@ -598,13 +446,7 @@ async function ensurePrivilegedUser(email, password, role) {
     status: 'active',
     role,
     isBlocked: false,
-
     permissions: role === 'admin' ? [...DEFAULT_ADMIN_PERMISSIONS] : [],
-
-
-    permissions: role === 'admin' ? [...DEFAULT_ADMIN_PERMISSIONS] : [],
-
-
     createdAt: new Date().toISOString()
   };
   inMemoryUsers.unshift(admin);
@@ -943,13 +785,6 @@ async function approvePendingUser(userId) {
 
 
 async function setUserRole(userId, role, adminPermissions = DEFAULT_ADMIN_PERMISSIONS) {
-
-
-async function setUserRole(userId, role, adminPermissions = DEFAULT_ADMIN_PERMISSIONS) {
-
-async function setUserRole(userId, role) {
-
-
   if (!['user', 'admin'].includes(role)) {
     const error = new Error('Role must be user or admin.');
     error.code = 'VALIDATION_ERROR';
@@ -965,19 +800,6 @@ async function setUserRole(userId, role) {
          AND LOWER(COALESCE(role, 'user')) <> 'superadmin'
        RETURNING *`,
       [role, userId, JSON.stringify(permissions)]
-
-
-
-
-  if (dbStatus === 'connected') {
-    const result = await pool.query(
-      `UPDATE users SET role = $1
-       WHERE id = $2 AND status = 'active'
-         AND LOWER(COALESCE(role, 'user')) <> 'superadmin'
-       RETURNING *`,
-      [role, userId]
-
-
     );
     return result.rows[0] ? userRowToRecord(result.rows[0]) : null;
   }
@@ -991,7 +813,6 @@ async function setUserRole(userId, role) {
     return null;
   }
   user.role = role;
-
   user.permissions = permissions;
   return { ...user };
 }
@@ -1028,14 +849,6 @@ async function setUserPermissions(userId, permissions) {
   return { ...user };
 }
 
-
-
-  return { ...user };
-}
-
-
-
-
 module.exports = {
   pool,
   connectDatabase,
@@ -1065,30 +878,3 @@ module.exports = {
   setUserRole,
   setUserPermissions
 };
-
-
-  setUserRole,
-  setUserPermissions
-};
-
-  setUserRole
-};
-
-
-  getUserById,
-  getUserByEmail,
-  createUser,
-  updateUserPassword,
-
-  createSession,
-  getSession,
-  deleteSession,
-  updateUserStatus
-
-};
-
-};
-
-
-
-

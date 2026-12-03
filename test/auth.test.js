@@ -10,32 +10,9 @@ const {
   createPasswordResetToken,
   resetPasswordWithToken,
   ensureSuperAdminUser
-
-
-
-
-
-
-const { createHash } = require('node:crypto');
-const { app } = require('../src/app');
-const {
-  createPasswordResetToken,
-  resetPasswordWithToken
-
-
-
 } = require('../src/config/db');
 const { hashPassword, verifyPassword } = require('../src/config/security');
 const { emailConfigured } = require('../src/config/email');
-
-
-
-
-
-
-
-const { app } = require('../src/app');
-const { hashPassword, verifyPassword } = require('../src/config/security');
 
 
 

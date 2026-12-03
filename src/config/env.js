@@ -1,6 +1,12 @@
 const dotenv = require('dotenv');
+const path = require('node:path');
 
-dotenv.config();
+dotenv.config({
+  path: [
+    path.resolve(__dirname, '../../.env.local'),
+    path.resolve(__dirname, '../../.env')
+  ]
+});
 
 function readPort(name, fallback) {
   const value = process.env[name];
@@ -22,8 +28,8 @@ module.exports = {
   DB_PORT: readPort('DB_PORT', 5432),
   DB_NAME: process.env.DB_NAME || 'infoman',
   DB_USER: process.env.DB_USER || 'postgres',
-
-  DB_PASSWORD: process.env.DB_PASSWORD || 'postgres',
+  DB_PASSWORD: process.env.DB_PASSWORD || '',
+  DB_SSL: process.env.DB_SSL === 'true',
   APP_BASE_URL: process.env.APP_BASE_URL || `http://localhost:${process.env.PORT || 3000}`,
   SMTP_HOST: process.env.SMTP_HOST || '',
   SMTP_PORT: readPort('SMTP_PORT', 587),
@@ -32,26 +38,7 @@ module.exports = {
   SMTP_PASSWORD: process.env.SMTP_PASSWORD || '',
   SMTP_FROM: process.env.SMTP_FROM || process.env.SMTP_USER || '',
   ADMIN_EMAIL: process.env.ADMIN_EMAIL || '',
-
   ADMIN_PASSWORD: process.env.ADMIN_PASSWORD || '',
   SUPERADMIN_EMAIL: process.env.SUPERADMIN_EMAIL || '',
   SUPERADMIN_PASSWORD: process.env.SUPERADMIN_PASSWORD || ''
-
-
-  ADMIN_PASSWORD: process.env.ADMIN_PASSWORD || '',
-  SUPERADMIN_EMAIL: process.env.SUPERADMIN_EMAIL || '',
-  SUPERADMIN_PASSWORD: process.env.SUPERADMIN_PASSWORD || ''
-
-
-  ADMIN_PASSWORD: process.env.ADMIN_PASSWORD || '',
-  SUPERADMIN_EMAIL: process.env.SUPERADMIN_EMAIL || '',
-  SUPERADMIN_PASSWORD: process.env.SUPERADMIN_PASSWORD || ''
-
-  ADMIN_PASSWORD: process.env.ADMIN_PASSWORD || ''
-
-  DB_PASSWORD: process.env.DB_PASSWORD || 'postgres'
-
-
-
-
 };

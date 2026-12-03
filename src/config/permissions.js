@@ -144,8 +144,4 @@ module.exports = {
   normalizePermissions,
   getUserPermissions,
   getDashboardModules
-
-  normalizePermissions,
-  getUserPermissions
-
 };
