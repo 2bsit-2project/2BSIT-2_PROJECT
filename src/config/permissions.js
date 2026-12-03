@@ -64,6 +64,13 @@ const PERMISSION_MODULES = [
     ]
   },
   {
+    id: 'departments',
+    label: 'Departments',
+    actions: [
+      { id: 'view', label: 'View departments' },
+      { id: 'create', label: 'Add departments' },
+      { id: 'edit', label: 'Edit departments' },
+      { id: 'delete', label: 'Delete or restore departments' }
     id: 'jobs',
     label: 'Jobs',
     actions: [
@@ -97,6 +104,10 @@ const DEFAULT_ADMIN_PERMISSIONS = [
   'prices.create',
   'prices.edit',
   'prices.delete',
+  'departments.view',
+  'departments.create',
+  'departments.edit',
+  'departments.delete',
   'jobs.view',
   'jobs.create',
   'jobs.edit',
@@ -148,6 +159,11 @@ const DASHBOARD_MODULES = [
     requires: ['products.view']
   },
   {
+    id: 'departments',
+    label: 'Departments',
+    description: 'View, add, edit, and manage Hope, Inc. departments.',
+    href: '/departments',
+    requires: ['departments.view']
     id: 'jobs',
     label: 'Jobs',
     description: 'View, add, edit, and manage Hope, Inc. job roles.',
