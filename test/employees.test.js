@@ -114,6 +114,85 @@ test('employee list supports search, gender and status filters, and permission c
     });
     const adminCookie = adminLogin.headers.get('set-cookie').split(';', 1)[0];
     assert.equal((await fetch(`${baseUrl}/api/employees`, { headers: { Cookie: adminCookie } })).status, 200);
+    assert.equal((await requestJson(`${baseUrl}/api/employees`, 'POST', {
+      lastname: 'Blocked',
+      firstname: 'Admin',
+      gender: 'M',
+      birthdate: '1992-01-01',
+      hiredate: '2020-01-01'
+    }, adminCookie)).status, 403);
+    assert.equal((await requestJson(`${baseUrl}/api/employees/00001`, 'PUT', {
+      lastname: 'Smith',
+      firstname: 'John',
+      gender: 'M',
+      birthdate: '1985-02-20',
+      hiredate: '2010-05-11'
+    }, adminCookie)).status, 403);
+
+    const badCreate = await requestJson(`${baseUrl}/api/employees`, 'POST', {
+      lastname: 'Santos',
+      firstname: 'Maria',
+      gender: 'F',
+      birthdate: '2020-05-01',
+      hiredate: '2015-01-01'
+    }, superCookie);
+    assert.equal(badCreate.status, 400);
+
+    const createExplicit = await requestJson(`${baseUrl}/api/employees`, 'POST', {
+      empno: '00070',
+      lastname: 'Santos',
+      firstname: 'Maria',
+      gender: 'F',
+      birthdate: '1995-04-12',
+      hiredate: '2021-06-01'
+    }, superCookie);
+    assert.equal(createExplicit.status, 201);
+    const createdExplicit = (await createExplicit.json()).employee;
+    assert.equal(createdExplicit.empno, '00070');
+    assert.equal(createdExplicit.lastname, 'Santos');
+    assert.equal(createdExplicit.status, 'Active');
+
+    const dupCreate = await requestJson(`${baseUrl}/api/employees`, 'POST', {
+      empno: '00070',
+      lastname: 'Dup',
+      firstname: 'User',
+      gender: 'M',
+      birthdate: '1990-01-01',
+      hiredate: '2021-06-01'
+    }, superCookie);
+    assert.equal(dupCreate.status, 409);
+
+    const createAuto = await requestJson(`${baseUrl}/api/employees`, 'POST', {
+      lastname: 'Reyes',
+      firstname: 'Carlo',
+      gender: 'M',
+      birthdate: '1994-03-15',
+      hiredate: '2022-02-01'
+    }, superCookie);
+    assert.equal(createAuto.status, 201);
+    const createdAuto = (await createAuto.json()).employee;
+    assert.equal(createdAuto.empno, '00071');
+
+    const editResp = await requestJson(`${baseUrl}/api/employees/00070`, 'PUT', {
+      lastname: 'Santos-Cruz',
+      firstname: 'Maria',
+      gender: 'F',
+      birthdate: '1995-04-12',
+      hiredate: '2021-06-15'
+    }, superCookie);
+    assert.equal(editResp.status, 200);
+    const edited = (await editResp.json()).employee;
+    assert.equal(edited.lastname, 'Santos-Cruz');
+    assert.equal(edited.hiredate, '2021-06-15');
+
+    const editMissing = await requestJson(`${baseUrl}/api/employees/99999`, 'PUT', {
+      lastname: 'Nobody',
+      firstname: 'Test',
+      gender: 'M',
+      birthdate: '1990-01-01',
+      hiredate: '2020-01-01'
+    }, superCookie);
+    assert.equal(editMissing.status, 404);
   } finally {
     await new Promise((resolve) => server.close(resolve));
   }
