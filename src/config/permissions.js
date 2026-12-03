@@ -71,6 +71,9 @@ const PERMISSION_MODULES = [
       { id: 'create', label: 'Add departments' },
       { id: 'edit', label: 'Edit departments' },
       { id: 'delete', label: 'Delete or restore departments' }
+    ]
+  },
+  {
     id: 'jobs',
     label: 'Jobs',
     actions: [
@@ -164,6 +167,8 @@ const DASHBOARD_MODULES = [
     description: 'View, add, edit, and manage Hope, Inc. departments.',
     href: '/departments',
     requires: ['departments.view']
+  },
+  {
     id: 'jobs',
     label: 'Jobs',
     description: 'View, add, edit, and manage Hope, Inc. job roles.',
