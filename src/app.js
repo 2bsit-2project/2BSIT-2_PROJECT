@@ -276,13 +276,16 @@ app.get('/api/employees/:empno/profile', requireDelegatedPermission('employees.v
     if (!employee) {
       return res.status(404).json({ message: 'Employee not found.' });
     }
-    const timeline = await listJobHistory(employee.empno);
-    const currentPosition = timeline[0] || null;
+    const permissions = getUserPermissions(req.permissionActor);
+    const canViewJobHistory = permissions.includes('job_history.view');
+    const timeline = canViewJobHistory ? await listJobHistory(employee.empno) : [];
+    const currentPosition = canViewJobHistory ? (timeline[0] || null) : null;
     return res.json({
       employee,
       currentPosition,
       timeline,
-      permissions: getUserPermissions(req.permissionActor)
+      canViewJobHistory,
+      permissions
     });
   } catch (error) {
     console.error('Unable to load employee profile:', error.message);

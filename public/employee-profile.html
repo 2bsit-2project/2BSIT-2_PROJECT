@@ -174,8 +174,9 @@
         }
 
         const emp = data.employee;
-        const current = data.currentPosition;
-        const timeline = Array.isArray(data.timeline) ? data.timeline : [];
+        const canViewJobHistory = Boolean(data.canViewJobHistory);
+        const current = canViewJobHistory ? data.currentPosition : null;
+        const timeline = canViewJobHistory && Array.isArray(data.timeline) ? data.timeline : [];
 
         document.getElementById('profile-name').textContent = `${emp.lastname}, ${emp.firstname}`;
         document.getElementById('profile-subtitle').textContent = `Employee #${emp.empno}`;
@@ -188,11 +189,17 @@
         document.getElementById('info-birthdate').textContent = emp.birthdate || '-';
         document.getElementById('info-hiredate').textContent = emp.hiredate || '-';
         document.getElementById('info-sepdate').textContent = emp.sepdate || '-';
-        document.getElementById('info-current').textContent = current
-          ? `${current.jobcode} (${current.deptcode})`
-          : 'No assignment recorded';
+        document.getElementById('info-current').textContent = !canViewJobHistory
+          ? 'Restricted'
+          : current
+            ? `${current.jobcode} (${current.deptcode})`
+            : 'No assignment recorded';
 
         const container = document.getElementById('timeline-container');
+        if (!canViewJobHistory) {
+          container.innerHTML = '<p class="empty-state">Restricted: View Job History permission is required to view job timeline and salary details.</p>';
+          return;
+        }
         if (timeline.length === 0) {
           container.innerHTML = '<p class="empty-state">No job history records found for this employee.</p>';
           return;
