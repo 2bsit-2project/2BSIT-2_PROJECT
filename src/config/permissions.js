@@ -96,7 +96,11 @@ const DEFAULT_ADMIN_PERMISSIONS = [
   'prices.view',
   'prices.create',
   'prices.edit',
-  'prices.delete'
+  'prices.delete',
+  'employees.view',
+  'employees.create',
+  'employees.edit',
+  'employees.delete'
 ];
 
 const DASHBOARD_MODULES = [
