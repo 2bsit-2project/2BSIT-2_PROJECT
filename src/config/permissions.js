@@ -62,6 +62,51 @@ const PERMISSION_MODULES = [
       { id: 'edit', label: 'Edit price entries' },
       { id: 'delete', label: 'Delete price entries' }
     ]
+  },
+  {
+    id: 'hr',
+    label: 'Human Resources',
+    actions: [
+      { id: 'job_add', label: 'Add Job' },
+      { id: 'job_edit', label: 'Edit Job' },
+      { id: 'job_delete', label: 'Delete Job' },
+      { id: 'department_add', label: 'Add Department' },
+      { id: 'department_edit', label: 'Edit Department' },
+      { id: 'department_delete', label: 'Delete Department' },
+      { id: 'employee_add', label: 'Add Employee' },
+      { id: 'employee_edit', label: 'Edit Employee' },
+      { id: 'employee_delete', label: 'Delete Employee' },
+      { id: 'jobhistory_view', label: 'View Job History' },
+      { id: 'jobhistory_add', label: 'Add Job History' },
+      { id: 'jobhistory_edit', label: 'Edit Job History' },
+      { id: 'jobhistory_delete', label: 'Delete Job History' }
+    ]
+  },
+  {
+    id: 'sales',
+    label: 'Sales',
+    actions: [
+      { id: 'sale_add', label: 'Add Sale' },
+      { id: 'sale_edit', label: 'Edit Sale' },
+      { id: 'sale_delete', label: 'Delete Sale' },
+      { id: 'detail_view', label: 'View Sale Details' },
+      { id: 'detail_add', label: 'Add Sale Detail' },
+      { id: 'detail_edit', label: 'Edit Sale Detail' },
+      { id: 'detail_delete', label: 'Delete Sale Detail' }
+    ]
+  },
+  {
+    id: 'reports',
+    label: 'Reports',
+    actions: [
+      { id: 'top_customers', label: 'Top Customers' },
+      { id: 'product_master', label: 'Product Master List' },
+      { id: 'top_products', label: 'Top Products' },
+      { id: 'active_employees', label: 'Active Employees' },
+      { id: 'all_employees', label: 'All Employees' },
+      { id: 'employee_jobhistory', label: 'Employee Job History' },
+      { id: 'top_sales', label: 'Top Sales' }
+    ]
   }
 ];
 
