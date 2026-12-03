@@ -30,6 +30,12 @@ const {
   DEFAULT_PRICE_HISTORY
 } = require('./price-history-seed');
 const {
+  DEFAULT_DEPARTMENTS
+} = require('./departments-seed');
+const {
+  DEFAULT_JOBS
+} = require('./jobs-seed');
+const {
   VALID_GENDERS,
   DEFAULT_EMPLOYEES
 } = require('./employees-seed');
@@ -78,6 +84,14 @@ const inMemoryProducts = DEFAULT_PRODUCTS.map((product) => ({
 }));
 const inMemoryPriceHistory = DEFAULT_PRICE_HISTORY.map((entry) => ({
   ...entry
+}));
+const inMemoryDepartments = DEFAULT_DEPARTMENTS.map((department) => ({
+  ...department,
+  stamp: new Date().toISOString()
+}));
+const inMemoryJobs = DEFAULT_JOBS.map((job) => ({
+  ...job,
+  stamp: new Date().toISOString()
 }));
 const inMemoryEmployees = DEFAULT_EMPLOYEES.map((employee) => ({
   ...employee,
@@ -186,6 +200,49 @@ async function initializeDatabase() {
            VALUES ($1, $2, $3)
            ON CONFLICT (effdate, prodcode) DO NOTHING`,
           [entry.effdate, entry.prodcode, entry.unitprice]
+        );
+      }
+    }
+    await pool.query(`
+      CREATE TABLE IF NOT EXISTS department (
+        deptcode VARCHAR(5) NOT NULL PRIMARY KEY,
+        deptname VARCHAR(50) NOT NULL,
+        status VARCHAR(20) NOT NULL DEFAULT 'Active',
+        stamp TIMESTAMP WITH TIME ZONE DEFAULT NOW()
+      );
+    `);
+    await pool.query("ALTER TABLE department ADD COLUMN IF NOT EXISTS status VARCHAR(20) NOT NULL DEFAULT 'Active'");
+    await pool.query('ALTER TABLE department ADD COLUMN IF NOT EXISTS stamp TIMESTAMP WITH TIME ZONE DEFAULT NOW()');
+    const departmentCountResult = await pool.query('SELECT COUNT(*)::int AS count FROM department');
+    if (departmentCountResult.rows[0]?.count === 0) {
+      for (const department of DEFAULT_DEPARTMENTS) {
+        await pool.query(
+          `INSERT INTO department (deptcode, deptname, status)
+           VALUES ($1, $2, $3)
+           ON CONFLICT (deptcode) DO NOTHING`,
+          [department.deptcode, department.deptname, department.status]
+        );
+      }
+    }
+
+    await pool.query(`
+      CREATE TABLE IF NOT EXISTS job (
+        jobcode VARCHAR(4) NOT NULL PRIMARY KEY,
+        jobdesc VARCHAR(50) NOT NULL,
+        status VARCHAR(20) NOT NULL DEFAULT 'Active',
+        stamp TIMESTAMP WITH TIME ZONE DEFAULT NOW()
+      );
+    `);
+    await pool.query("ALTER TABLE job ADD COLUMN IF NOT EXISTS status VARCHAR(20) NOT NULL DEFAULT 'Active'");
+    await pool.query('ALTER TABLE job ADD COLUMN IF NOT EXISTS stamp TIMESTAMP WITH TIME ZONE DEFAULT NOW()');
+    const jobCountResult = await pool.query('SELECT COUNT(*)::int AS count FROM job');
+    if (jobCountResult.rows[0]?.count === 0) {
+      for (const job of DEFAULT_JOBS) {
+        await pool.query(
+          `INSERT INTO job (jobcode, jobdesc, status)
+           VALUES ($1, $2, $3)
+           ON CONFLICT (jobcode) DO NOTHING`,
+          [job.jobcode, job.jobdesc, job.status]
         );
       }
     }
@@ -1564,6 +1621,392 @@ async function deletePriceHistory(prodcode, effdate) {
   return { ...removed };
 }
 
+function departmentRowToRecord(row) {
+  return {
+    deptcode: row.deptcode,
+    deptname: row.deptname || '',
+    status: row.status || 'Active',
+    stamp: row.stamp || null
+  };
+}
+
+function normalizeDeptCode(value) {
+  return String(value || '').trim().toUpperCase();
+}
+
+function nextDepartmentCode(existingCodes) {
+  let maxNumber = 0;
+  for (const code of existingCodes) {
+    const match = /^D(\d+)$/i.exec(String(code || '').trim());
+    if (match) {
+      const parsed = Number.parseInt(match[1], 10);
+      if (parsed > maxNumber) {
+        maxNumber = parsed;
+      }
+    }
+  }
+  return `D${String(maxNumber + 1).padStart(2, '0')}`;
+}
+
+async function listDepartments({ search = '', status = 'Active' } = {}) {
+  const normalizedSearch = String(search || '').trim();
+  const normalizedStatusRaw = String(status || 'Active').trim().toLowerCase();
+  const normalizedStatus = normalizedStatusRaw === 'all'
+    ? 'All'
+    : normalizedStatusRaw === 'inactive'
+      ? 'Inactive'
+      : 'Active';
+
+  if (dbStatus === 'connected') {
+    const conditions = [];
+    const params = [];
+    if (normalizedStatus !== 'All') {
+      params.push(normalizedStatus);
+      conditions.push(`LOWER(COALESCE(status, 'Active')) = LOWER($${params.length})`);
+    }
+    if (normalizedSearch) {
+      params.push(`%${normalizedSearch}%`);
+      const p = `$${params.length}`;
+      conditions.push(`(deptcode ILIKE ${p} OR deptname ILIKE ${p})`);
+    }
+    const whereClause = conditions.length > 0 ? `WHERE ${conditions.join(' AND ')}` : '';
+    const result = await pool.query(
+      `SELECT deptcode, deptname, COALESCE(status, 'Active') AS status, stamp
+       FROM department
+       ${whereClause}
+       ORDER BY deptcode ASC`,
+      params
+    );
+    return result.rows.map(departmentRowToRecord);
+  }
+
+  const needle = normalizedSearch.toLowerCase();
+  return inMemoryDepartments
+    .filter((department) => {
+      const deptStatus = String(department.status || 'Active');
+      if (normalizedStatus !== 'All' && deptStatus.toLowerCase() !== normalizedStatus.toLowerCase()) {
+        return false;
+      }
+      if (needle) {
+        const haystack = `${department.deptcode} ${department.deptname}`.toLowerCase();
+        if (!haystack.includes(needle)) {
+          return false;
+        }
+      }
+      return true;
+    })
+    .sort((a, b) => a.deptcode.localeCompare(b.deptcode))
+    .map((department) => ({ ...department }));
+}
+
+async function getDepartmentByCode(deptcode) {
+  const normalizedCode = normalizeDeptCode(deptcode);
+  if (!normalizedCode) {
+    return null;
+  }
+
+  if (dbStatus === 'connected') {
+    const result = await pool.query(
+      `SELECT deptcode, deptname, COALESCE(status, 'Active') AS status, stamp
+       FROM department
+       WHERE UPPER(deptcode) = $1
+       LIMIT 1`,
+      [normalizedCode]
+    );
+    return result.rows[0] ? departmentRowToRecord(result.rows[0]) : null;
+  }
+
+  const found = inMemoryDepartments.find((item) => normalizeDeptCode(item.deptcode) === normalizedCode);
+  return found ? { ...found } : null;
+}
+
+async function createDepartment({ deptcode = '', deptname }) {
+  const normalizedName = String(deptname || '').trim();
+  const explicitCode = normalizeDeptCode(deptcode);
+
+  if (dbStatus === 'connected') {
+    let targetCode = explicitCode;
+    if (!targetCode) {
+      const existing = await pool.query('SELECT deptcode FROM department');
+      targetCode = nextDepartmentCode(existing.rows.map((row) => row.deptcode));
+    } else {
+      const duplicate = await pool.query('SELECT 1 FROM department WHERE UPPER(deptcode) = $1 LIMIT 1', [targetCode]);
+      if (duplicate.rows.length > 0) {
+        const error = new Error(`Department code ${targetCode} already exists.`);
+        error.code = 'DUPLICATE_DEPARTMENT';
+        throw error;
+      }
+    }
+
+    const result = await pool.query(
+      `INSERT INTO department (deptcode, deptname, status, stamp)
+       VALUES ($1, $2, 'Active', NOW())
+       RETURNING deptcode, deptname, COALESCE(status, 'Active') AS status, stamp`,
+      [targetCode, normalizedName]
+    );
+    return departmentRowToRecord(result.rows[0]);
+  }
+
+  const targetCode = explicitCode || nextDepartmentCode(inMemoryDepartments.map((item) => item.deptcode));
+  const duplicate = inMemoryDepartments.some((item) => normalizeDeptCode(item.deptcode) === targetCode);
+  if (duplicate) {
+    const error = new Error(`Department code ${targetCode} already exists.`);
+    error.code = 'DUPLICATE_DEPARTMENT';
+    throw error;
+  }
+
+  const record = {
+    deptcode: targetCode,
+    deptname: normalizedName,
+    status: 'Active',
+    stamp: new Date().toISOString()
+  };
+  inMemoryDepartments.push(record);
+  return { ...record };
+}
+
+async function updateDepartment(deptcode, { deptname }) {
+  const normalizedCode = normalizeDeptCode(deptcode);
+  const normalizedName = String(deptname || '').trim();
+
+  if (dbStatus === 'connected') {
+    const result = await pool.query(
+      `UPDATE department
+       SET deptname = $2, stamp = NOW()
+       WHERE UPPER(deptcode) = $1
+       RETURNING deptcode, deptname, COALESCE(status, 'Active') AS status, stamp`,
+      [normalizedCode, normalizedName]
+    );
+    return result.rows[0] ? departmentRowToRecord(result.rows[0]) : null;
+  }
+
+  const target = inMemoryDepartments.find((item) => normalizeDeptCode(item.deptcode) === normalizedCode);
+  if (!target) {
+    return null;
+  }
+  target.deptname = normalizedName;
+  target.stamp = new Date().toISOString();
+  return { ...target };
+}
+
+async function setDepartmentStatus(deptcode, status) {
+  const normalizedCode = normalizeDeptCode(deptcode);
+  const normalizedStatus = String(status || '').trim().toLowerCase() === 'inactive' ? 'Inactive' : 'Active';
+
+  if (dbStatus === 'connected') {
+    const result = await pool.query(
+      `UPDATE department
+       SET status = $2, stamp = NOW()
+       WHERE UPPER(deptcode) = $1
+       RETURNING deptcode, deptname, COALESCE(status, 'Active') AS status, stamp`,
+      [normalizedCode, normalizedStatus]
+    );
+    return result.rows[0] ? departmentRowToRecord(result.rows[0]) : null;
+  }
+
+  const target = inMemoryDepartments.find((item) => normalizeDeptCode(item.deptcode) === normalizedCode);
+  if (!target) {
+    return null;
+  }
+  target.status = normalizedStatus;
+  target.stamp = new Date().toISOString();
+  return { ...target };
+}
+
+
+function jobRowToRecord(row) {
+  return {
+    jobcode: row.jobcode,
+    jobdesc: row.jobdesc || '',
+    status: row.status || 'Active',
+    stamp: row.stamp || null
+  };
+}
+
+function normalizeJobCode(value) {
+  return String(value || '').trim().toUpperCase();
+}
+
+function nextJobCode(existingCodes) {
+  let maxNumber = 0;
+  for (const code of existingCodes) {
+    const match = /^J(\d+)$/i.exec(String(code || '').trim());
+    if (match) {
+      const parsed = Number.parseInt(match[1], 10);
+      if (parsed > maxNumber) {
+        maxNumber = parsed;
+      }
+    }
+  }
+  return `J${String(maxNumber + 1).padStart(2, '0')}`;
+}
+
+async function listJobs({ search = '', status = 'Active' } = {}) {
+  const normalizedSearch = String(search || '').trim();
+  const normalizedStatusRaw = String(status || 'Active').trim().toLowerCase();
+  const normalizedStatus = normalizedStatusRaw === 'all'
+    ? 'All'
+    : normalizedStatusRaw === 'inactive'
+      ? 'Inactive'
+      : 'Active';
+
+  if (dbStatus === 'connected') {
+    const conditions = [];
+    const params = [];
+    if (normalizedStatus !== 'All') {
+      params.push(normalizedStatus);
+      conditions.push(`LOWER(COALESCE(status, 'Active')) = LOWER(${params.length})`);
+    }
+    if (normalizedSearch) {
+      params.push(`%${normalizedSearch}%`);
+      const p = `${params.length}`;
+      conditions.push(`(jobcode ILIKE ${p} OR jobdesc ILIKE ${p})`);
+    }
+    const whereClause = conditions.length > 0 ? `WHERE ${conditions.join(' AND ')}` : '';
+    const result = await pool.query(
+      `SELECT jobcode, jobdesc, COALESCE(status, 'Active') AS status, stamp
+       FROM job
+       ${whereClause}
+       ORDER BY jobcode ASC`,
+      params
+    );
+    return result.rows.map(jobRowToRecord);
+  }
+
+  const needle = normalizedSearch.toLowerCase();
+  return inMemoryJobs
+    .filter((job) => {
+      const jobStatus = String(job.status || 'Active');
+      if (normalizedStatus !== 'All' && jobStatus.toLowerCase() !== normalizedStatus.toLowerCase()) {
+        return false;
+      }
+      if (needle) {
+        const haystack = `${job.jobcode} ${job.jobdesc}`.toLowerCase();
+        if (!haystack.includes(needle)) {
+          return false;
+        }
+      }
+      return true;
+    })
+    .sort((a, b) => a.jobcode.localeCompare(b.jobcode))
+    .map((job) => ({ ...job }));
+}
+
+async function getJobByCode(jobcode) {
+  const normalizedCode = normalizeJobCode(jobcode);
+  if (!normalizedCode) {
+    return null;
+  }
+
+  if (dbStatus === 'connected') {
+    const result = await pool.query(
+      `SELECT jobcode, jobdesc, COALESCE(status, 'Active') AS status, stamp
+       FROM job
+       WHERE UPPER(jobcode) = $1
+       LIMIT 1`,
+      [normalizedCode]
+    );
+    return result.rows[0] ? jobRowToRecord(result.rows[0]) : null;
+  }
+
+  const found = inMemoryJobs.find((item) => normalizeJobCode(item.jobcode) === normalizedCode);
+  return found ? { ...found } : null;
+}
+
+async function createJob({ jobcode = '', jobdesc }) {
+  const normalizedDesc = String(jobdesc || '').trim();
+  const explicitCode = normalizeJobCode(jobcode);
+
+  if (dbStatus === 'connected') {
+    let targetCode = explicitCode;
+    if (!targetCode) {
+      const existing = await pool.query('SELECT jobcode FROM job');
+      targetCode = nextJobCode(existing.rows.map((row) => row.jobcode));
+    } else {
+      const duplicate = await pool.query('SELECT 1 FROM job WHERE UPPER(jobcode) = $1 LIMIT 1', [targetCode]);
+      if (duplicate.rows.length > 0) {
+        const error = new Error(`Job code ${targetCode} already exists.`);
+        error.code = 'DUPLICATE_JOB';
+        throw error;
+      }
+    }
+
+    const result = await pool.query(
+      `INSERT INTO job (jobcode, jobdesc, status, stamp)
+       VALUES ($1, $2, 'Active', NOW())
+       RETURNING jobcode, jobdesc, COALESCE(status, 'Active') AS status, stamp`,
+      [targetCode, normalizedDesc]
+    );
+    return jobRowToRecord(result.rows[0]);
+  }
+
+  const targetCode = explicitCode || nextJobCode(inMemoryJobs.map((item) => item.jobcode));
+  const duplicate = inMemoryJobs.some((item) => normalizeJobCode(item.jobcode) === targetCode);
+  if (duplicate) {
+    const error = new Error(`Job code ${targetCode} already exists.`);
+    error.code = 'DUPLICATE_JOB';
+    throw error;
+  }
+
+  const record = {
+    jobcode: targetCode,
+    jobdesc: normalizedDesc,
+    status: 'Active',
+    stamp: new Date().toISOString()
+  };
+  inMemoryJobs.push(record);
+  return { ...record };
+}
+
+async function updateJob(jobcode, { jobdesc }) {
+  const normalizedCode = normalizeJobCode(jobcode);
+  const normalizedDesc = String(jobdesc || '').trim();
+
+  if (dbStatus === 'connected') {
+    const result = await pool.query(
+      `UPDATE job
+       SET jobdesc = $2, stamp = NOW()
+       WHERE UPPER(jobcode) = $1
+       RETURNING jobcode, jobdesc, COALESCE(status, 'Active') AS status, stamp`,
+      [normalizedCode, normalizedDesc]
+    );
+    return result.rows[0] ? jobRowToRecord(result.rows[0]) : null;
+  }
+
+  const target = inMemoryJobs.find((item) => normalizeJobCode(item.jobcode) === normalizedCode);
+  if (!target) {
+    return null;
+  }
+  target.jobdesc = normalizedDesc;
+  target.stamp = new Date().toISOString();
+  return { ...target };
+}
+
+async function setJobStatus(jobcode, status) {
+  const normalizedCode = normalizeJobCode(jobcode);
+  const normalizedStatus = String(status || '').trim().toLowerCase() === 'inactive' ? 'Inactive' : 'Active';
+
+  if (dbStatus === 'connected') {
+    const result = await pool.query(
+      `UPDATE job
+       SET status = $2, stamp = NOW()
+       WHERE UPPER(jobcode) = $1
+       RETURNING jobcode, jobdesc, COALESCE(status, 'Active') AS status, stamp`,
+      [normalizedCode, normalizedStatus]
+    );
+    return result.rows[0] ? jobRowToRecord(result.rows[0]) : null;
+  }
+
+  const target = inMemoryJobs.find((item) => normalizeJobCode(item.jobcode) === normalizedCode);
+  if (!target) {
+    return null;
+  }
+  target.status = normalizedStatus;
+  target.stamp = new Date().toISOString();
+  return { ...target };
+}
+
+
 function normalizeEmpNo(value) {
   return String(value || '').trim().toUpperCase();
 }
@@ -1610,15 +2053,15 @@ async function listEmployees({ search = '', gender = '', status = 'Active' } = {
     const params = [];
     if (normalizedStatus !== 'All') {
       params.push(normalizedStatus);
-      conditions.push(`LOWER(COALESCE(NULLIF(status, ''), CASE WHEN sepdate IS NOT NULL THEN 'Inactive' ELSE 'Active' END)) = LOWER($${params.length})`);
+      conditions.push(`LOWER(COALESCE(NULLIF(status, ''), CASE WHEN sepdate IS NOT NULL THEN 'Inactive' ELSE 'Active' END)) = LOWER(${params.length})`);
     }
     if (normalizedGender && VALID_GENDERS.includes(normalizedGender)) {
       params.push(normalizedGender);
-      conditions.push(`UPPER(TRIM(COALESCE(gender, ''))) = $${params.length}`);
+      conditions.push(`UPPER(TRIM(COALESCE(gender, ''))) = ${params.length}`);
     }
     if (normalizedSearch) {
       params.push(`%${normalizedSearch}%`);
-      const p = `$${params.length}`;
+      const p = `${params.length}`;
       conditions.push(`(empno ILIKE ${p} OR lastname ILIKE ${p} OR firstname ILIKE ${p} OR (firstname || ' ' || lastname) ILIKE ${p} OR (lastname || ', ' || firstname) ILIKE ${p})`);
     }
     const whereClause = conditions.length > 0 ? `WHERE ${conditions.join(' AND ')}` : '';
@@ -1863,6 +2306,16 @@ module.exports = {
   updatePriceHistory,
   deletePriceHistory,
   getCurrentPrice,
+  listDepartments,
+  getDepartmentByCode,
+  createDepartment,
+  updateDepartment,
+  setDepartmentStatus,
+  listJobs,
+  getJobByCode,
+  createJob,
+  updateJob,
+  setJobStatus,
   VALID_GENDERS,
   listEmployees,
   getEmployeeByNo,
