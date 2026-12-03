@@ -62,6 +62,16 @@ const PERMISSION_MODULES = [
       { id: 'edit', label: 'Edit price entries' },
       { id: 'delete', label: 'Delete price entries' }
     ]
+  },
+  {
+    id: 'jobs',
+    label: 'Jobs',
+    actions: [
+      { id: 'view', label: 'View jobs' },
+      { id: 'create', label: 'Add jobs' },
+      { id: 'edit', label: 'Edit jobs' },
+      { id: 'delete', label: 'Delete or restore jobs' }
+    ]
   }
 ];
 
@@ -86,7 +96,11 @@ const DEFAULT_ADMIN_PERMISSIONS = [
   'prices.view',
   'prices.create',
   'prices.edit',
-  'prices.delete'
+  'prices.delete',
+  'jobs.view',
+  'jobs.create',
+  'jobs.edit',
+  'jobs.delete'
 ];
 
 const DASHBOARD_MODULES = [
@@ -132,6 +146,13 @@ const DASHBOARD_MODULES = [
     description: 'Search, filter, and review product catalog items and units.',
     href: '/products',
     requires: ['products.view']
+  },
+  {
+    id: 'jobs',
+    label: 'Jobs',
+    description: 'View, add, edit, and manage Hope, Inc. job roles.',
+    href: '/jobs',
+    requires: ['jobs.view']
   }
 ];
 

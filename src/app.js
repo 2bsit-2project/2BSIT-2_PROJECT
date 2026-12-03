@@ -37,7 +37,12 @@ const {
   listPriceHistory,
   addPriceHistory,
   updatePriceHistory,
-  deletePriceHistory
+  deletePriceHistory,
+  listJobs,
+  getJobByCode,
+  createJob,
+  updateJob,
+  setJobStatus
 } = require('./config/db');
 const {
   PERMISSION_MODULES,
@@ -232,6 +237,140 @@ app.get('/dashboard', requireAuthenticatedPage, (req, res) => {
 
 app.get('/customers', requireAuthenticatedPage, requireModulePage('customers.view', ['admin', 'superadmin']), (req, res) => {
   res.sendFile(path.join(__dirname, '..', 'public', 'customers.html'));
+});
+
+app.get('/jobs', requireAuthenticatedPage, requireModulePage('jobs.view', ['admin', 'superadmin']), (req, res) => {
+  res.sendFile(path.join(__dirname, '..', 'public', 'jobs.html'));
+});
+
+function validateJobInput(body, { allowJobCode = false } = {}) {
+  const jobcode = allowJobCode ? String(body?.jobcode ?? '').trim().toUpperCase() : '';
+  const jobdesc = String(body?.jobdesc ?? '').trim();
+
+  if (allowJobCode && jobcode && !/^[A-Z0-9]{2,4}$/.test(jobcode)) {
+    return { error: 'Job code must be 2 to 4 letters or numbers (for example VP or MGR).' };
+  }
+  if (!jobdesc) {
+    return { error: 'Job description is required.' };
+  }
+  if (jobdesc.length > 50) {
+    return { error: 'Job description must be 50 characters or fewer.' };
+  }
+
+  return { data: { jobcode, jobdesc } };
+}
+
+app.get('/api/jobs', requireDelegatedPermission('jobs.view'), async (req, res) => {
+  try {
+    const search = String(req.query.search ?? req.query.q ?? '').trim();
+    const rawStatus = String(req.query.status ?? 'Active').trim().toLowerCase();
+
+    if (!['active', 'inactive', 'all'].includes(rawStatus)) {
+      return res.status(400).json({
+        message: 'Invalid status filter. Allowed values: Active, Inactive, All.'
+      });
+    }
+
+    const status = rawStatus === 'all' ? 'All' : rawStatus === 'inactive' ? 'Inactive' : 'Active';
+    const jobs = await listJobs({ search, status });
+
+    return res.json({
+      jobs,
+      total: jobs.length,
+      filters: { search, status },
+      permissions: getUserPermissions(req.permissionActor)
+    });
+  } catch (error) {
+    console.error('Unable to load jobs:', error.message);
+    return res.status(500).json({ message: 'Unable to load jobs.' });
+  }
+});
+
+app.get('/api/jobs/:jobcode', requireDelegatedPermission('jobs.view'), async (req, res) => {
+  try {
+    const job = await getJobByCode(req.params.jobcode);
+    if (!job) {
+      return res.status(404).json({ message: 'Job not found.' });
+    }
+    return res.json({ job });
+  } catch (error) {
+    console.error('Unable to load job:', error.message);
+    return res.status(500).json({ message: 'Unable to load job.' });
+  }
+});
+
+app.post('/api/jobs', requireDelegatedPermission('jobs.create'), async (req, res) => {
+  const validation = validateJobInput(req.body, { allowJobCode: true });
+  if (validation.error) {
+    return res.status(400).json({ message: validation.error });
+  }
+
+  try {
+    const job = await createJob(validation.data);
+    return res.status(201).json({
+      message: 'Job created successfully.',
+      job
+    });
+  } catch (error) {
+    if (error.code === 'DUPLICATE_JOB') {
+      return res.status(409).json({ message: error.message });
+    }
+    console.error('Unable to create job:', error.message);
+    return res.status(500).json({ message: 'Unable to create job.' });
+  }
+});
+
+app.put('/api/jobs/:jobcode', requireDelegatedPermission('jobs.edit'), async (req, res) => {
+  const validation = validateJobInput(req.body, { allowJobCode: false });
+  if (validation.error) {
+    return res.status(400).json({ message: validation.error });
+  }
+
+  try {
+    const job = await updateJob(req.params.jobcode, validation.data);
+    if (!job) {
+      return res.status(404).json({ message: 'Job not found.' });
+    }
+    return res.json({
+      message: 'Job updated successfully.',
+      job
+    });
+  } catch (error) {
+    console.error('Unable to update job:', error.message);
+    return res.status(500).json({ message: 'Unable to update job.' });
+  }
+});
+
+app.delete('/api/jobs/:jobcode', requireDelegatedPermission('jobs.delete'), async (req, res) => {
+  try {
+    const job = await setJobStatus(req.params.jobcode, 'Inactive');
+    if (!job) {
+      return res.status(404).json({ message: 'Job not found.' });
+    }
+    return res.json({
+      message: 'Job deactivated successfully.',
+      job
+    });
+  } catch (error) {
+    console.error('Unable to deactivate job:', error.message);
+    return res.status(500).json({ message: 'Unable to deactivate job.' });
+  }
+});
+
+app.patch('/api/jobs/:jobcode/restore', requireDelegatedPermission('jobs.delete'), async (req, res) => {
+  try {
+    const job = await setJobStatus(req.params.jobcode, 'Active');
+    if (!job) {
+      return res.status(404).json({ message: 'Job not found.' });
+    }
+    return res.json({
+      message: 'Job restored successfully.',
+      job
+    });
+  } catch (error) {
+    console.error('Unable to restore job:', error.message);
+    return res.status(500).json({ message: 'Unable to restore job.' });
+  }
 });
 
 app.get('/api/customers', requireDelegatedPermission('customers.view'), async (req, res) => {
