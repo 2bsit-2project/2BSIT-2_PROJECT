@@ -92,6 +92,16 @@ const PERMISSION_MODULES = [
       { id: 'edit', label: 'Edit employees' },
       { id: 'delete', label: 'Delete or restore employees' }
     ]
+  },
+  {
+    id: 'job_history',
+    label: 'Job history',
+    actions: [
+      { id: 'view', label: 'View job history' },
+      { id: 'create', label: 'Add job history entries' },
+      { id: 'edit', label: 'Edit job history entries' },
+      { id: 'delete', label: 'Delete job history entries' }
+    ]
   }
 ];
 
@@ -128,7 +138,11 @@ const DEFAULT_ADMIN_PERMISSIONS = [
   'employees.view',
   'employees.create',
   'employees.edit',
-  'employees.delete'
+  'employees.delete',
+  'job_history.view',
+  'job_history.create',
+  'job_history.edit',
+  'job_history.delete'
 ];
 
 const DASHBOARD_MODULES = [

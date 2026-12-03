@@ -53,7 +53,11 @@ const {
   getEmployeeByNo,
   createEmployee,
   updateEmployee,
-  setEmployeeStatus
+  setEmployeeStatus,
+  listJobHistory,
+  addJobHistory,
+  updateJobHistory,
+  deleteJobHistory
 } = require('./config/db');
 const {
   PERMISSION_MODULES,
@@ -440,6 +444,130 @@ app.patch('/api/employees/:empno/restore', requireDelegatedPermission('employees
   } catch (error) {
     console.error('Unable to restore employee:', error.message);
     return res.status(500).json({ message: 'Unable to restore employee.' });
+  }
+});
+
+function validateJobHistoryInput(body) {
+  const jobcode = String(body?.jobcode ?? '').trim().toUpperCase();
+  const deptcode = String(body?.deptcode ?? '').trim().toUpperCase();
+  const effdate = String(body?.effdate ?? '').trim();
+  const salary = Number(body?.salary);
+
+  if (!/^[A-Z0-9]{2,4}$/.test(jobcode)) {
+    return { error: 'Job code must be 2 to 4 letters or numbers (for example PR1 or MGR).' };
+  }
+  if (!/^[A-Z0-9]{2,5}$/.test(deptcode)) {
+    return { error: 'Department code must be 2 to 5 letters or numbers (for example IT or BR1).' };
+  }
+  if (!isValidIsoDate(effdate)) {
+    return { error: 'Effective date is required in YYYY-MM-DD format.' };
+  }
+  if (!Number.isFinite(salary) || salary < 0) {
+    return { error: 'Salary must be a valid non-negative number.' };
+  }
+
+  return { data: { jobcode, deptcode, effdate, salary: Number(salary.toFixed(2)) } };
+}
+
+app.get('/api/employees/:empno/job-history', requireDelegatedPermission('job_history.view'), async (req, res) => {
+  try {
+    const employee = await getEmployeeByNo(req.params.empno);
+    if (!employee) {
+      return res.status(404).json({ message: 'Employee not found.' });
+    }
+    const history = await listJobHistory(employee.empno);
+    return res.json({
+      employee,
+      history,
+      total: history.length,
+      permissions: getUserPermissions(req.permissionActor)
+    });
+  } catch (error) {
+    console.error('Unable to load job history:', error.message);
+    return res.status(500).json({ message: 'Unable to load job history.' });
+  }
+});
+
+app.post('/api/employees/:empno/job-history', requireDelegatedPermission('job_history.create'), async (req, res) => {
+  const validation = validateJobHistoryInput(req.body);
+  if (validation.error) {
+    return res.status(400).json({ message: validation.error });
+  }
+
+  try {
+    const employee = await getEmployeeByNo(req.params.empno);
+    if (!employee) {
+      return res.status(404).json({ message: 'Employee not found.' });
+    }
+    const entry = await addJobHistory(employee.empno, validation.data);
+    return res.status(201).json({
+      message: 'Job history entry added successfully.',
+      entry
+    });
+  } catch (error) {
+    if (error.code === 'DUPLICATE_JOB_HISTORY') {
+      return res.status(409).json({ message: error.message });
+    }
+    console.error('Unable to add job history entry:', error.message);
+    return res.status(500).json({ message: 'Unable to add job history entry.' });
+  }
+});
+
+app.put('/api/employees/:empno/job-history/:effdate', requireDelegatedPermission('job_history.edit'), async (req, res) => {
+  if (!isValidIsoDate(String(req.params.effdate || '').trim())) {
+    return res.status(400).json({ message: 'Effective date parameter must be in YYYY-MM-DD format.' });
+  }
+  const validation = validateJobHistoryInput({
+    ...req.body,
+    effdate: req.body?.effdate || req.params.effdate
+  });
+  if (validation.error) {
+    return res.status(400).json({ message: validation.error });
+  }
+
+  try {
+    const employee = await getEmployeeByNo(req.params.empno);
+    if (!employee) {
+      return res.status(404).json({ message: 'Employee not found.' });
+    }
+    const entry = await updateJobHistory(employee.empno, req.params.effdate, validation.data);
+    if (!entry) {
+      return res.status(404).json({ message: 'Job history entry not found.' });
+    }
+    return res.json({
+      message: 'Job history entry updated successfully.',
+      entry
+    });
+  } catch (error) {
+    if (error.code === 'DUPLICATE_JOB_HISTORY') {
+      return res.status(409).json({ message: error.message });
+    }
+    console.error('Unable to update job history entry:', error.message);
+    return res.status(500).json({ message: 'Unable to update job history entry.' });
+  }
+});
+
+app.delete('/api/employees/:empno/job-history/:effdate', requireDelegatedPermission('job_history.delete'), async (req, res) => {
+  if (!isValidIsoDate(String(req.params.effdate || '').trim())) {
+    return res.status(400).json({ message: 'Effective date parameter must be in YYYY-MM-DD format.' });
+  }
+
+  try {
+    const employee = await getEmployeeByNo(req.params.empno);
+    if (!employee) {
+      return res.status(404).json({ message: 'Employee not found.' });
+    }
+    const entry = await deleteJobHistory(employee.empno, req.params.effdate);
+    if (!entry) {
+      return res.status(404).json({ message: 'Job history entry not found.' });
+    }
+    return res.json({
+      message: 'Job history entry deleted successfully.',
+      entry
+    });
+  } catch (error) {
+    console.error('Unable to delete job history entry:', error.message);
+    return res.status(500).json({ message: 'Unable to delete job history entry.' });
   }
 });
 
