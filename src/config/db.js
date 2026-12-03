@@ -29,6 +29,9 @@ const {
 const {
   DEFAULT_PRICE_HISTORY
 } = require('./price-history-seed');
+const {
+  DEFAULT_DEPARTMENTS
+} = require('./departments-seed');
 
 const useSsl = Boolean(
   DB_SSL
@@ -74,6 +77,10 @@ const inMemoryProducts = DEFAULT_PRODUCTS.map((product) => ({
 }));
 const inMemoryPriceHistory = DEFAULT_PRICE_HISTORY.map((entry) => ({
   ...entry
+}));
+const inMemoryDepartments = DEFAULT_DEPARTMENTS.map((department) => ({
+  ...department,
+  stamp: new Date().toISOString()
 }));
 let nextUserId = 1;
 
@@ -178,6 +185,27 @@ async function initializeDatabase() {
            VALUES ($1, $2, $3)
            ON CONFLICT (effdate, prodcode) DO NOTHING`,
           [entry.effdate, entry.prodcode, entry.unitprice]
+        );
+      }
+    }
+    await pool.query(`
+      CREATE TABLE IF NOT EXISTS department (
+        deptcode VARCHAR(5) NOT NULL PRIMARY KEY,
+        deptname VARCHAR(50) NOT NULL,
+        status VARCHAR(20) NOT NULL DEFAULT 'Active',
+        stamp TIMESTAMP WITH TIME ZONE DEFAULT NOW()
+      );
+    `);
+    await pool.query("ALTER TABLE department ADD COLUMN IF NOT EXISTS status VARCHAR(20) NOT NULL DEFAULT 'Active'");
+    await pool.query('ALTER TABLE department ADD COLUMN IF NOT EXISTS stamp TIMESTAMP WITH TIME ZONE DEFAULT NOW()');
+    const departmentCountResult = await pool.query('SELECT COUNT(*)::int AS count FROM department');
+    if (departmentCountResult.rows[0]?.count === 0) {
+      for (const department of DEFAULT_DEPARTMENTS) {
+        await pool.query(
+          `INSERT INTO department (deptcode, deptname, status)
+           VALUES ($1, $2, $3)
+           ON CONFLICT (deptcode) DO NOTHING`,
+          [department.deptcode, department.deptname, department.status]
         );
       }
     }
@@ -1529,6 +1557,198 @@ async function deletePriceHistory(prodcode, effdate) {
   return { ...removed };
 }
 
+function departmentRowToRecord(row) {
+  return {
+    deptcode: row.deptcode,
+    deptname: row.deptname || '',
+    status: row.status || 'Active',
+    stamp: row.stamp || null
+  };
+}
+
+function normalizeDeptCode(value) {
+  return String(value || '').trim().toUpperCase();
+}
+
+function nextDepartmentCode(existingCodes) {
+  let maxNumber = 0;
+  for (const code of existingCodes) {
+    const match = /^D(\d+)$/i.exec(String(code || '').trim());
+    if (match) {
+      const parsed = Number.parseInt(match[1], 10);
+      if (parsed > maxNumber) {
+        maxNumber = parsed;
+      }
+    }
+  }
+  return `D${String(maxNumber + 1).padStart(2, '0')}`;
+}
+
+async function listDepartments({ search = '', status = 'Active' } = {}) {
+  const normalizedSearch = String(search || '').trim();
+  const normalizedStatusRaw = String(status || 'Active').trim().toLowerCase();
+  const normalizedStatus = normalizedStatusRaw === 'all'
+    ? 'All'
+    : normalizedStatusRaw === 'inactive'
+      ? 'Inactive'
+      : 'Active';
+
+  if (dbStatus === 'connected') {
+    const conditions = [];
+    const params = [];
+    if (normalizedStatus !== 'All') {
+      params.push(normalizedStatus);
+      conditions.push(`LOWER(COALESCE(status, 'Active')) = LOWER($${params.length})`);
+    }
+    if (normalizedSearch) {
+      params.push(`%${normalizedSearch}%`);
+      const p = `$${params.length}`;
+      conditions.push(`(deptcode ILIKE ${p} OR deptname ILIKE ${p})`);
+    }
+    const whereClause = conditions.length > 0 ? `WHERE ${conditions.join(' AND ')}` : '';
+    const result = await pool.query(
+      `SELECT deptcode, deptname, COALESCE(status, 'Active') AS status, stamp
+       FROM department
+       ${whereClause}
+       ORDER BY deptcode ASC`,
+      params
+    );
+    return result.rows.map(departmentRowToRecord);
+  }
+
+  const needle = normalizedSearch.toLowerCase();
+  return inMemoryDepartments
+    .filter((department) => {
+      const deptStatus = String(department.status || 'Active');
+      if (normalizedStatus !== 'All' && deptStatus.toLowerCase() !== normalizedStatus.toLowerCase()) {
+        return false;
+      }
+      if (needle) {
+        const haystack = `${department.deptcode} ${department.deptname}`.toLowerCase();
+        if (!haystack.includes(needle)) {
+          return false;
+        }
+      }
+      return true;
+    })
+    .sort((a, b) => a.deptcode.localeCompare(b.deptcode))
+    .map((department) => ({ ...department }));
+}
+
+async function getDepartmentByCode(deptcode) {
+  const normalizedCode = normalizeDeptCode(deptcode);
+  if (!normalizedCode) {
+    return null;
+  }
+
+  if (dbStatus === 'connected') {
+    const result = await pool.query(
+      `SELECT deptcode, deptname, COALESCE(status, 'Active') AS status, stamp
+       FROM department
+       WHERE UPPER(deptcode) = $1
+       LIMIT 1`,
+      [normalizedCode]
+    );
+    return result.rows[0] ? departmentRowToRecord(result.rows[0]) : null;
+  }
+
+  const found = inMemoryDepartments.find((item) => normalizeDeptCode(item.deptcode) === normalizedCode);
+  return found ? { ...found } : null;
+}
+
+async function createDepartment({ deptcode = '', deptname }) {
+  const normalizedName = String(deptname || '').trim();
+  const explicitCode = normalizeDeptCode(deptcode);
+
+  if (dbStatus === 'connected') {
+    let targetCode = explicitCode;
+    if (!targetCode) {
+      const existing = await pool.query('SELECT deptcode FROM department');
+      targetCode = nextDepartmentCode(existing.rows.map((row) => row.deptcode));
+    } else {
+      const duplicate = await pool.query('SELECT 1 FROM department WHERE UPPER(deptcode) = $1 LIMIT 1', [targetCode]);
+      if (duplicate.rows.length > 0) {
+        const error = new Error(`Department code ${targetCode} already exists.`);
+        error.code = 'DUPLICATE_DEPARTMENT';
+        throw error;
+      }
+    }
+
+    const result = await pool.query(
+      `INSERT INTO department (deptcode, deptname, status, stamp)
+       VALUES ($1, $2, 'Active', NOW())
+       RETURNING deptcode, deptname, COALESCE(status, 'Active') AS status, stamp`,
+      [targetCode, normalizedName]
+    );
+    return departmentRowToRecord(result.rows[0]);
+  }
+
+  const targetCode = explicitCode || nextDepartmentCode(inMemoryDepartments.map((item) => item.deptcode));
+  const duplicate = inMemoryDepartments.some((item) => normalizeDeptCode(item.deptcode) === targetCode);
+  if (duplicate) {
+    const error = new Error(`Department code ${targetCode} already exists.`);
+    error.code = 'DUPLICATE_DEPARTMENT';
+    throw error;
+  }
+
+  const record = {
+    deptcode: targetCode,
+    deptname: normalizedName,
+    status: 'Active',
+    stamp: new Date().toISOString()
+  };
+  inMemoryDepartments.push(record);
+  return { ...record };
+}
+
+async function updateDepartment(deptcode, { deptname }) {
+  const normalizedCode = normalizeDeptCode(deptcode);
+  const normalizedName = String(deptname || '').trim();
+
+  if (dbStatus === 'connected') {
+    const result = await pool.query(
+      `UPDATE department
+       SET deptname = $2, stamp = NOW()
+       WHERE UPPER(deptcode) = $1
+       RETURNING deptcode, deptname, COALESCE(status, 'Active') AS status, stamp`,
+      [normalizedCode, normalizedName]
+    );
+    return result.rows[0] ? departmentRowToRecord(result.rows[0]) : null;
+  }
+
+  const target = inMemoryDepartments.find((item) => normalizeDeptCode(item.deptcode) === normalizedCode);
+  if (!target) {
+    return null;
+  }
+  target.deptname = normalizedName;
+  target.stamp = new Date().toISOString();
+  return { ...target };
+}
+
+async function setDepartmentStatus(deptcode, status) {
+  const normalizedCode = normalizeDeptCode(deptcode);
+  const normalizedStatus = String(status || '').trim().toLowerCase() === 'inactive' ? 'Inactive' : 'Active';
+
+  if (dbStatus === 'connected') {
+    const result = await pool.query(
+      `UPDATE department
+       SET status = $2, stamp = NOW()
+       WHERE UPPER(deptcode) = $1
+       RETURNING deptcode, deptname, COALESCE(status, 'Active') AS status, stamp`,
+      [normalizedCode, normalizedStatus]
+    );
+    return result.rows[0] ? departmentRowToRecord(result.rows[0]) : null;
+  }
+
+  const target = inMemoryDepartments.find((item) => normalizeDeptCode(item.deptcode) === normalizedCode);
+  if (!target) {
+    return null;
+  }
+  target.status = normalizedStatus;
+  target.stamp = new Date().toISOString();
+  return { ...target };
+}
+
 module.exports = {
   pool,
   connectDatabase,
@@ -1570,5 +1790,10 @@ module.exports = {
   addPriceHistory,
   updatePriceHistory,
   deletePriceHistory,
-  getCurrentPrice
+  getCurrentPrice,
+  listDepartments,
+  getDepartmentByCode,
+  createDepartment,
+  updateDepartment,
+  setDepartmentStatus
 };

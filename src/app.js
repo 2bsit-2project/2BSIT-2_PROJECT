@@ -37,7 +37,12 @@ const {
   listPriceHistory,
   addPriceHistory,
   updatePriceHistory,
-  deletePriceHistory
+  deletePriceHistory,
+  listDepartments,
+  getDepartmentByCode,
+  createDepartment,
+  updateDepartment,
+  setDepartmentStatus
 } = require('./config/db');
 const {
   PERMISSION_MODULES,
@@ -232,6 +237,140 @@ app.get('/dashboard', requireAuthenticatedPage, (req, res) => {
 
 app.get('/customers', requireAuthenticatedPage, requireModulePage('customers.view', ['admin', 'superadmin']), (req, res) => {
   res.sendFile(path.join(__dirname, '..', 'public', 'customers.html'));
+});
+
+app.get('/departments', requireAuthenticatedPage, requireModulePage('departments.view', ['admin', 'superadmin']), (req, res) => {
+  res.sendFile(path.join(__dirname, '..', 'public', 'departments.html'));
+});
+
+function validateDepartmentInput(body, { allowDeptCode = false } = {}) {
+  const deptcode = allowDeptCode ? String(body?.deptcode ?? '').trim().toUpperCase() : '';
+  const deptname = String(body?.deptname ?? '').trim();
+
+  if (allowDeptCode && deptcode && !/^[A-Z0-9]{2,5}$/.test(deptcode)) {
+    return { error: 'Department code must be 2 to 5 letters or numbers (for example IT or HRD).' };
+  }
+  if (!deptname) {
+    return { error: 'Department name is required.' };
+  }
+  if (deptname.length > 50) {
+    return { error: 'Department name must be 50 characters or fewer.' };
+  }
+
+  return { data: { deptcode, deptname } };
+}
+
+app.get('/api/departments', requireDelegatedPermission('departments.view'), async (req, res) => {
+  try {
+    const search = String(req.query.search ?? req.query.q ?? '').trim();
+    const rawStatus = String(req.query.status ?? 'Active').trim().toLowerCase();
+
+    if (!['active', 'inactive', 'all'].includes(rawStatus)) {
+      return res.status(400).json({
+        message: 'Invalid status filter. Allowed values: Active, Inactive, All.'
+      });
+    }
+
+    const status = rawStatus === 'all' ? 'All' : rawStatus === 'inactive' ? 'Inactive' : 'Active';
+    const departments = await listDepartments({ search, status });
+
+    return res.json({
+      departments,
+      total: departments.length,
+      filters: { search, status },
+      permissions: getUserPermissions(req.permissionActor)
+    });
+  } catch (error) {
+    console.error('Unable to load departments:', error.message);
+    return res.status(500).json({ message: 'Unable to load departments.' });
+  }
+});
+
+app.get('/api/departments/:deptcode', requireDelegatedPermission('departments.view'), async (req, res) => {
+  try {
+    const department = await getDepartmentByCode(req.params.deptcode);
+    if (!department) {
+      return res.status(404).json({ message: 'Department not found.' });
+    }
+    return res.json({ department });
+  } catch (error) {
+    console.error('Unable to load department:', error.message);
+    return res.status(500).json({ message: 'Unable to load department.' });
+  }
+});
+
+app.post('/api/departments', requireDelegatedPermission('departments.create'), async (req, res) => {
+  const validation = validateDepartmentInput(req.body, { allowDeptCode: true });
+  if (validation.error) {
+    return res.status(400).json({ message: validation.error });
+  }
+
+  try {
+    const department = await createDepartment(validation.data);
+    return res.status(201).json({
+      message: 'Department created successfully.',
+      department
+    });
+  } catch (error) {
+    if (error.code === 'DUPLICATE_DEPARTMENT') {
+      return res.status(409).json({ message: error.message });
+    }
+    console.error('Unable to create department:', error.message);
+    return res.status(500).json({ message: 'Unable to create department.' });
+  }
+});
+
+app.put('/api/departments/:deptcode', requireDelegatedPermission('departments.edit'), async (req, res) => {
+  const validation = validateDepartmentInput(req.body, { allowDeptCode: false });
+  if (validation.error) {
+    return res.status(400).json({ message: validation.error });
+  }
+
+  try {
+    const department = await updateDepartment(req.params.deptcode, validation.data);
+    if (!department) {
+      return res.status(404).json({ message: 'Department not found.' });
+    }
+    return res.json({
+      message: 'Department updated successfully.',
+      department
+    });
+  } catch (error) {
+    console.error('Unable to update department:', error.message);
+    return res.status(500).json({ message: 'Unable to update department.' });
+  }
+});
+
+app.delete('/api/departments/:deptcode', requireDelegatedPermission('departments.delete'), async (req, res) => {
+  try {
+    const department = await setDepartmentStatus(req.params.deptcode, 'Inactive');
+    if (!department) {
+      return res.status(404).json({ message: 'Department not found.' });
+    }
+    return res.json({
+      message: 'Department deactivated successfully.',
+      department
+    });
+  } catch (error) {
+    console.error('Unable to deactivate department:', error.message);
+    return res.status(500).json({ message: 'Unable to deactivate department.' });
+  }
+});
+
+app.patch('/api/departments/:deptcode/restore', requireDelegatedPermission('departments.delete'), async (req, res) => {
+  try {
+    const department = await setDepartmentStatus(req.params.deptcode, 'Active');
+    if (!department) {
+      return res.status(404).json({ message: 'Department not found.' });
+    }
+    return res.json({
+      message: 'Department restored successfully.',
+      department
+    });
+  } catch (error) {
+    console.error('Unable to restore department:', error.message);
+    return res.status(500).json({ message: 'Unable to restore department.' });
+  }
 });
 
 app.get('/api/customers', requireDelegatedPermission('customers.view'), async (req, res) => {
