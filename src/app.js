@@ -50,7 +50,9 @@ const {
   setJobStatus,
   VALID_GENDERS,
   listEmployees,
-  getEmployeeByNo
+  getEmployeeByNo,
+  createEmployee,
+  updateEmployee
 } = require('./config/db');
 const {
   PERMISSION_MODULES,
@@ -304,6 +306,95 @@ app.get('/api/employees/:empno', requireDelegatedPermission('employees.view'), a
   } catch (error) {
     console.error('Unable to load employee:', error.message);
     return res.status(500).json({ message: 'Unable to load employee.' });
+  }
+});
+
+function isValidIsoDate(value) {
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(value)) {
+    return false;
+  }
+  const parsed = new Date(`${value}T00:00:00Z`);
+  return !Number.isNaN(parsed.getTime()) && parsed.toISOString().slice(0, 10) === value;
+}
+
+function validateEmployeeInput(body, { allowEmpNo = false } = {}) {
+  const empno = allowEmpNo ? String(body?.empno ?? '').trim().toUpperCase() : '';
+  const lastname = String(body?.lastname ?? '').trim();
+  const firstname = String(body?.firstname ?? '').trim();
+  const gender = String(body?.gender ?? '').trim().toUpperCase();
+  const birthdate = String(body?.birthdate ?? '').trim();
+  const hiredate = String(body?.hiredate ?? '').trim();
+
+  if (allowEmpNo && empno && !/^[A-Z0-9]{1,5}$/.test(empno)) {
+    return { error: 'Employee number must be 1 to 5 letters or numbers (for example 00064).' };
+  }
+  if (!lastname) {
+    return { error: 'Last name is required.' };
+  }
+  if (lastname.length > 50) {
+    return { error: 'Last name must be 50 characters or fewer.' };
+  }
+  if (!firstname) {
+    return { error: 'First name is required.' };
+  }
+  if (firstname.length > 50) {
+    return { error: 'First name must be 50 characters or fewer.' };
+  }
+  if (!VALID_GENDERS.includes(gender)) {
+    return { error: `Gender must be one of: ${VALID_GENDERS.join(', ')}.` };
+  }
+  if (!isValidIsoDate(birthdate)) {
+    return { error: 'Birth date is required in YYYY-MM-DD format.' };
+  }
+  if (!isValidIsoDate(hiredate)) {
+    return { error: 'Hire date is required in YYYY-MM-DD format.' };
+  }
+  if (hiredate < birthdate) {
+    return { error: 'Hire date cannot be earlier than birth date.' };
+  }
+
+  return { data: { empno, lastname, firstname, gender, birthdate, hiredate } };
+}
+
+app.post('/api/employees', requireDelegatedPermission('employees.create'), async (req, res) => {
+  const validation = validateEmployeeInput(req.body, { allowEmpNo: true });
+  if (validation.error) {
+    return res.status(400).json({ message: validation.error });
+  }
+
+  try {
+    const employee = await createEmployee(validation.data);
+    return res.status(201).json({
+      message: 'Employee created successfully.',
+      employee
+    });
+  } catch (error) {
+    if (error.code === 'DUPLICATE_EMPLOYEE') {
+      return res.status(409).json({ message: error.message });
+    }
+    console.error('Unable to create employee:', error.message);
+    return res.status(500).json({ message: 'Unable to create employee.' });
+  }
+});
+
+app.put('/api/employees/:empno', requireDelegatedPermission('employees.edit'), async (req, res) => {
+  const validation = validateEmployeeInput(req.body, { allowEmpNo: false });
+  if (validation.error) {
+    return res.status(400).json({ message: validation.error });
+  }
+
+  try {
+    const employee = await updateEmployee(req.params.empno, validation.data);
+    if (!employee) {
+      return res.status(404).json({ message: 'Employee not found.' });
+    }
+    return res.json({
+      message: 'Employee updated successfully.',
+      employee
+    });
+  } catch (error) {
+    console.error('Unable to update employee:', error.message);
+    return res.status(500).json({ message: 'Unable to update employee.' });
   }
 });
 

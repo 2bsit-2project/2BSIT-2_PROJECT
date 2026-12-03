@@ -53,16 +53,31 @@
       .logout-button:hover { background: rgba(255,255,255,0.08); color: #fff; }
       main { width: min(100%, 1440px); min-width: 0; margin: 0 auto; padding: 28px clamp(20px, 3vw, 40px) 40px; }
       .page-heading { display: flex; align-items: center; justify-content: space-between; gap: 16px; margin-bottom: 22px; flex-wrap: wrap; }
+      .heading-actions { display: flex; align-items: center; gap: 10px; }
       h1 { margin: 0; font-size: clamp(1.35rem, 2vw, 1.7rem); letter-spacing: -0.03em; }
       .subtitle { margin: 4px 0 0; color: #334155; font-size: 0.85rem; }
       .role-badge { border: 1px solid rgba(255,255,255,0.8); border-radius: 999px; padding: 7px 12px; background: rgba(255,255,255,0.85); color: #475569; font-size: 0.68rem; font-weight: 700; letter-spacing: 0.08em; text-transform: uppercase; }
-      .btn-secondary { height: 38px; border: 1px solid #cbd5e1; border-radius: 8px; padding: 0 14px; background: #fff; color: var(--text); font: inherit; font-size: 0.82rem; font-weight: 600; cursor: pointer; }
+      .btn-primary { height: 38px; border: 0; border-radius: 8px; padding: 0 16px; background: var(--primary); color: #fff; font: inherit; font-size: 0.84rem; font-weight: 600; cursor: pointer; }
+      .btn-primary:hover { background: var(--primary-hover); }
+      .btn-primary:disabled { opacity: 0.6; cursor: not-allowed; }
+      .btn-secondary { height: 36px; border: 1px solid #cbd5e1; border-radius: 8px; padding: 0 12px; background: #fff; color: var(--text); font: inherit; font-size: 0.8rem; font-weight: 600; cursor: pointer; }
       .btn-secondary:hover { background: #eff6ff; border-color: #93c5fd; color: var(--primary); }
       .stat-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 14px; margin-bottom: 20px; }
       .stat-card { border: 1px solid var(--border); border-radius: 12px; padding: 14px 16px; background: var(--panel); box-shadow: 0 6px 16px rgba(34,49,72,0.04); }
       .stat-label { color: var(--muted); font-size: 0.74rem; font-weight: 600; }
       .stat-value { display: block; margin-top: 6px; font-size: 1.5rem; font-weight: 750; letter-spacing: -0.03em; }
       .panel { border: 1px solid var(--border); border-radius: 12px; background: var(--panel); box-shadow: 0 8px 20px rgba(34,49,72,0.05); overflow: hidden; margin-bottom: 20px; }
+      .form-panel { display: none; padding: 20px 22px; }
+      .form-panel.open { display: block; }
+      .form-header { display: flex; align-items: center; justify-content: space-between; margin-bottom: 16px; }
+      .form-header h2 { margin: 0; font-size: 1.05rem; }
+      .form-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 14px; }
+      .field { display: flex; flex-direction: column; gap: 6px; }
+      .field label { font-size: 0.78rem; font-weight: 600; color: #334155; }
+      .field input, .field select { height: 38px; border: 1px solid #cbd5e1; border-radius: 8px; padding: 0 12px; background: #fff; color: var(--text); font: inherit; font-size: 0.86rem; }
+      .field input:read-only { background: #f1f5f9; color: #475569; }
+      .field-hint { font-size: 0.72rem; color: var(--muted); }
+      .form-actions { display: flex; justify-content: flex-end; gap: 10px; margin-top: 16px; }
       .toolbar { display: flex; flex-wrap: wrap; gap: 12px; align-items: center; padding: 16px 18px; border-bottom: 1px solid var(--border); background: #f8fafc; }
       .toolbar input, .toolbar select { height: 38px; border: 1px solid #cbd5e1; border-radius: 8px; padding: 0 12px; background: #fff; color: var(--text); font: inherit; font-size: 0.85rem; }
       .toolbar input { flex: 1 1 260px; }
@@ -80,7 +95,8 @@
       .status-banner { display: none; margin: 14px 18px; border-radius: 8px; padding: 10px 14px; font-size: 0.84rem; }
       .status-banner.visible { display: block; }
       .status-banner.error { border: 1px solid #fecaca; background: #fef2f2; color: var(--danger); }
-      @media (max-width: 900px) { body { grid-template-columns: 1fr; } aside { position: static; height: auto; } .stat-grid { grid-template-columns: 1fr; } }
+      .status-banner.success { border: 1px solid #bbf7d0; background: #f0fdf4; color: var(--success); }
+      @media (max-width: 900px) { body { grid-template-columns: 1fr; } aside { position: static; height: auto; } .stat-grid { grid-template-columns: 1fr; } .form-grid { grid-template-columns: 1fr; } }
     </style>
   </head>
   <body>
@@ -101,9 +117,12 @@
       <header class="page-heading">
         <div>
           <h1>Employee Directory</h1>
-          <p class="subtitle">Search and filter Hope, Inc. employee records by ID, name, gender, and status.</p>
+          <p class="subtitle">Search, filter, create, and edit Hope, Inc. employee records.</p>
         </div>
-        <span class="role-badge" id="role-badge">Loading</span>
+        <div class="heading-actions">
+          <button class="btn-primary" id="new-employee-btn" type="button" hidden>Add Employee</button>
+          <span class="role-badge" id="role-badge">Loading</span>
+        </div>
       </header>
 
       <section class="stat-grid" aria-label="Employee summary">
@@ -119,6 +138,49 @@
           <span class="stat-label">Inactive / Separated</span>
           <strong class="stat-value" id="stat-inactive">0</strong>
         </article>
+      </section>
+
+      <section class="panel form-panel" id="employee-form-panel" aria-label="Employee form">
+        <div class="form-header">
+          <h2 id="form-title">Add Employee</h2>
+          <button class="btn-secondary" id="close-form-btn" type="button">Close</button>
+        </div>
+        <form id="employee-form">
+          <div class="form-grid">
+            <div class="field">
+              <label for="field-empno">Employee No</label>
+              <input id="field-empno" name="empno" type="text" maxlength="5" placeholder="Auto-generated if blank" />
+              <span class="field-hint">Up to 5 characters (e.g. 00064). Auto-generated if blank.</span>
+            </div>
+            <div class="field">
+              <label for="field-lastname">Last Name</label>
+              <input id="field-lastname" name="lastname" type="text" maxlength="50" required placeholder="e.g. Santos" />
+            </div>
+            <div class="field">
+              <label for="field-firstname">First Name</label>
+              <input id="field-firstname" name="firstname" type="text" maxlength="50" required placeholder="e.g. Maria" />
+            </div>
+            <div class="field">
+              <label for="field-gender">Gender</label>
+              <select id="field-gender" name="gender" required>
+                <option value="M">Male (M)</option>
+                <option value="F">Female (F)</option>
+              </select>
+            </div>
+            <div class="field">
+              <label for="field-birthdate">Birth Date</label>
+              <input id="field-birthdate" name="birthdate" type="date" required />
+            </div>
+            <div class="field">
+              <label for="field-hiredate">Hire Date</label>
+              <input id="field-hiredate" name="hiredate" type="date" required />
+            </div>
+          </div>
+          <div class="form-actions">
+            <button class="btn-secondary" id="cancel-form-btn" type="button">Cancel</button>
+            <button class="btn-primary" id="save-employee-btn" type="submit">Save Employee</button>
+          </div>
+        </form>
       </section>
 
       <section class="panel" aria-label="Employee list">
@@ -150,10 +212,11 @@
                 <th>Hire Date</th>
                 <th>Separation Date</th>
                 <th>Status</th>
+                <th>Actions</th>
               </tr>
             </thead>
             <tbody id="employees-tbody">
-              <tr><td colspan="7" class="state-box">Loading employees...</td></tr>
+              <tr><td colspan="8" class="state-box">Loading employees...</td></tr>
             </tbody>
           </table>
         </div>
@@ -163,6 +226,8 @@
     <script>
       const state = {
         employees: [],
+        permissions: [],
+        editingEmpNo: null,
         searchTimer: null
       };
 
@@ -173,6 +238,19 @@
         userEmail: document.getElementById('user-email'),
         roleBadge: document.getElementById('role-badge'),
         logoutBtn: document.getElementById('logout-btn'),
+        newBtn: document.getElementById('new-employee-btn'),
+        formPanel: document.getElementById('employee-form-panel'),
+        formTitle: document.getElementById('form-title'),
+        form: document.getElementById('employee-form'),
+        closeFormBtn: document.getElementById('close-form-btn'),
+        cancelFormBtn: document.getElementById('cancel-form-btn'),
+        saveBtn: document.getElementById('save-employee-btn'),
+        fieldEmpNo: document.getElementById('field-empno'),
+        fieldLastName: document.getElementById('field-lastname'),
+        fieldFirstName: document.getElementById('field-firstname'),
+        fieldGender: document.getElementById('field-gender'),
+        fieldBirthDate: document.getElementById('field-birthdate'),
+        fieldHireDate: document.getElementById('field-hiredate'),
         statTotal: document.getElementById('stat-total'),
         statActive: document.getElementById('stat-active'),
         statInactive: document.getElementById('stat-inactive'),
@@ -183,6 +261,10 @@
         banner: document.getElementById('status-banner'),
         tbody: document.getElementById('employees-tbody')
       };
+
+      function can(permission) {
+        return state.permissions.includes(permission);
+      }
 
       function escapeHtml(value) {
         return String(value ?? '')
@@ -203,6 +285,39 @@
         elements.banner.className = 'status-banner';
       }
 
+      function openCreateForm() {
+        state.editingEmpNo = null;
+        elements.formTitle.textContent = 'Add Employee';
+        elements.fieldEmpNo.value = '';
+        elements.fieldEmpNo.readOnly = false;
+        elements.fieldLastName.value = '';
+        elements.fieldFirstName.value = '';
+        elements.fieldGender.value = 'M';
+        elements.fieldBirthDate.value = '';
+        elements.fieldHireDate.value = '';
+        elements.formPanel.classList.add('open');
+        elements.fieldLastName.focus();
+      }
+
+      function openEditForm(emp) {
+        state.editingEmpNo = emp.empno;
+        elements.formTitle.textContent = `Edit Employee ${emp.empno}`;
+        elements.fieldEmpNo.value = emp.empno;
+        elements.fieldEmpNo.readOnly = true;
+        elements.fieldLastName.value = emp.lastname || '';
+        elements.fieldFirstName.value = emp.firstname || '';
+        elements.fieldGender.value = emp.gender || 'M';
+        elements.fieldBirthDate.value = emp.birthdate || '';
+        elements.fieldHireDate.value = emp.hiredate || '';
+        elements.formPanel.classList.add('open');
+        elements.fieldLastName.focus();
+      }
+
+      function closeForm() {
+        state.editingEmpNo = null;
+        elements.formPanel.classList.remove('open');
+      }
+
       function renderEmployees() {
         const list = state.employees;
         elements.statTotal.textContent = String(list.length);
@@ -210,13 +325,17 @@
         elements.statInactive.textContent = String(list.filter((e) => e.status === 'Inactive').length);
 
         if (list.length === 0) {
-          elements.tbody.innerHTML = '<tr><td colspan="7" class="state-box">No employees match the current filters.</td></tr>';
+          elements.tbody.innerHTML = '<tr><td colspan="8" class="state-box">No employees match the current filters.</td></tr>';
           return;
         }
 
+        const allowEdit = can('employees.edit');
         elements.tbody.innerHTML = list.map((emp) => {
           const isActive = emp.status === 'Active';
           const genderLabel = emp.gender === 'M' ? 'Male' : emp.gender === 'F' ? 'Female' : '-';
+          const actionCell = allowEdit
+            ? `<button class="btn-secondary" type="button" data-action="edit" data-empno="${escapeHtml(emp.empno)}">Edit</button>`
+            : '<span class="field-hint">View only</span>';
           return `
             <tr>
               <td class="code-cell">${escapeHtml(emp.empno)}</td>
@@ -226,6 +345,7 @@
               <td>${escapeHtml(emp.hiredate || '-')}</td>
               <td>${escapeHtml(emp.sepdate || '-')}</td>
               <td><span class="pill ${isActive ? 'pill-active' : 'pill-inactive'}">${escapeHtml(emp.status)}</span></td>
+              <td>${actionCell}</td>
             </tr>
           `;
         }).join('');
@@ -253,6 +373,10 @@
             return;
           }
           state.employees = Array.isArray(data.employees) ? data.employees : [];
+          if (Array.isArray(data.permissions)) {
+            state.permissions = data.permissions;
+            elements.newBtn.hidden = !can('employees.create');
+          }
           renderEmployees();
         } catch (error) {
           showBanner('Unable to load employees.', 'error');
@@ -271,6 +395,8 @@
         elements.userEmail.textContent = user.email || '';
         elements.avatar.textContent = (user.name || 'U').slice(0, 1).toUpperCase();
         elements.roleBadge.textContent = user.role || 'user';
+        state.permissions = Array.isArray(data.permissions) ? data.permissions : [];
+        elements.newBtn.hidden = !can('employees.create');
 
         const modules = Array.isArray(data.modules) ? data.modules : [];
         const links = ['<a href="/dashboard">Dashboard</a>'];
@@ -280,6 +406,56 @@
         }
         elements.nav.innerHTML = links.join('');
       }
+
+      elements.newBtn.addEventListener('click', () => {
+        clearBanner();
+        openCreateForm();
+      });
+      elements.closeFormBtn.addEventListener('click', closeForm);
+      elements.cancelFormBtn.addEventListener('click', closeForm);
+
+      elements.form.addEventListener('submit', async (event) => {
+        event.preventDefault();
+        clearBanner();
+        elements.saveBtn.disabled = true;
+        try {
+          const payload = {
+            empno: elements.fieldEmpNo.value.trim(),
+            lastname: elements.fieldLastName.value.trim(),
+            firstname: elements.fieldFirstName.value.trim(),
+            gender: elements.fieldGender.value,
+            birthdate: elements.fieldBirthDate.value,
+            hiredate: elements.fieldHireDate.value
+          };
+          const isEdit = Boolean(state.editingEmpNo);
+          const url = isEdit ? `/api/employees/${encodeURIComponent(state.editingEmpNo)}` : '/api/employees';
+          const method = isEdit ? 'PUT' : 'POST';
+          const response = await fetch(url, {
+            method,
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify(payload)
+          });
+          const data = await response.json();
+          if (!response.ok) {
+            showBanner(data.message || 'Unable to save employee.', 'error');
+            return;
+          }
+          closeForm();
+          showBanner(data.message || 'Employee saved.', 'success');
+          await loadEmployees();
+        } finally {
+          elements.saveBtn.disabled = false;
+        }
+      });
+
+      elements.tbody.addEventListener('click', (event) => {
+        const button = event.target.closest('button[data-action="edit"]');
+        if (!button) return;
+        const emp = state.employees.find((item) => item.empno === button.dataset.empno);
+        if (!emp) return;
+        clearBanner();
+        openEditForm(emp);
+      });
 
       elements.searchInput.addEventListener('input', () => {
         clearTimeout(state.searchTimer);

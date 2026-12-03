@@ -2124,6 +2124,114 @@ async function getEmployeeByNo(empno) {
   return found ? { ...found } : null;
 }
 
+function nextEmpNo(existingNumbers) {
+  let maxNumber = 0;
+  for (const code of existingNumbers) {
+    const match = /^(\d+)$/.exec(String(code || '').trim());
+    if (match) {
+      const parsed = Number.parseInt(match[1], 10);
+      if (parsed > maxNumber) {
+        maxNumber = parsed;
+      }
+    }
+  }
+  return String(maxNumber + 1).padStart(5, '0');
+}
+
+async function createEmployee({ empno = '', lastname, firstname, gender, birthdate, hiredate }) {
+  const explicitNo = normalizeEmpNo(empno);
+  const normalizedLast = String(lastname || '').trim();
+  const normalizedFirst = String(firstname || '').trim();
+  const normalizedGender = String(gender || '').trim().toUpperCase();
+  const normalizedBirth = formatOptionalDate(birthdate);
+  const normalizedHire = formatOptionalDate(hiredate);
+
+  if (dbStatus === 'connected') {
+    let targetNo = explicitNo;
+    if (!targetNo) {
+      const existing = await pool.query('SELECT empno FROM employee');
+      targetNo = nextEmpNo(existing.rows.map((row) => row.empno));
+    } else {
+      const duplicate = await pool.query('SELECT 1 FROM employee WHERE UPPER(empno) = $1 LIMIT 1', [targetNo]);
+      if (duplicate.rows.length > 0) {
+        const error = new Error(`Employee number ${targetNo} already exists.`);
+        error.code = 'DUPLICATE_EMPLOYEE';
+        throw error;
+      }
+    }
+
+    const result = await pool.query(
+      `INSERT INTO employee (empno, lastname, firstname, gender, birthdate, hiredate, sepdate, status, stamp)
+       VALUES ($1, $2, $3, $4, $5, $6, NULL, 'Active', NOW())
+       RETURNING empno, lastname, firstname, gender, birthdate, hiredate, sepdate,
+                 COALESCE(status, 'Active') AS status, stamp`,
+      [targetNo, normalizedLast, normalizedFirst, normalizedGender, normalizedBirth, normalizedHire]
+    );
+    return employeeRowToRecord(result.rows[0]);
+  }
+
+  const targetNo = explicitNo || nextEmpNo(inMemoryEmployees.map((item) => item.empno));
+  const duplicate = inMemoryEmployees.some((item) => normalizeEmpNo(item.empno) === targetNo);
+  if (duplicate) {
+    const error = new Error(`Employee number ${targetNo} already exists.`);
+    error.code = 'DUPLICATE_EMPLOYEE';
+    throw error;
+  }
+
+  const record = {
+    empno: targetNo,
+    lastname: normalizedLast,
+    firstname: normalizedFirst,
+    gender: normalizedGender,
+    birthdate: normalizedBirth,
+    hiredate: normalizedHire,
+    sepdate: null,
+    status: 'Active',
+    stamp: new Date().toISOString()
+  };
+  inMemoryEmployees.push(record);
+  return { ...record };
+}
+
+async function updateEmployee(empno, { lastname, firstname, gender, birthdate, hiredate }) {
+  const normalizedNo = normalizeEmpNo(empno);
+  const normalizedLast = String(lastname || '').trim();
+  const normalizedFirst = String(firstname || '').trim();
+  const normalizedGender = String(gender || '').trim().toUpperCase();
+  const normalizedBirth = formatOptionalDate(birthdate);
+  const normalizedHire = formatOptionalDate(hiredate);
+
+  if (dbStatus === 'connected') {
+    const result = await pool.query(
+      `UPDATE employee
+       SET lastname = $2,
+           firstname = $3,
+           gender = $4,
+           birthdate = $5,
+           hiredate = $6,
+           stamp = NOW()
+       WHERE UPPER(empno) = $1
+       RETURNING empno, lastname, firstname, gender, birthdate, hiredate, sepdate,
+                 COALESCE(NULLIF(status, ''), CASE WHEN sepdate IS NOT NULL THEN 'Inactive' ELSE 'Active' END) AS status,
+                 stamp`,
+      [normalizedNo, normalizedLast, normalizedFirst, normalizedGender, normalizedBirth, normalizedHire]
+    );
+    return result.rows[0] ? employeeRowToRecord(result.rows[0]) : null;
+  }
+
+  const target = inMemoryEmployees.find((item) => normalizeEmpNo(item.empno) === normalizedNo);
+  if (!target) {
+    return null;
+  }
+  target.lastname = normalizedLast;
+  target.firstname = normalizedFirst;
+  target.gender = normalizedGender;
+  target.birthdate = normalizedBirth;
+  target.hiredate = normalizedHire;
+  target.stamp = new Date().toISOString();
+  return { ...target };
+}
+
 module.exports = {
   pool,
   connectDatabase,
@@ -2178,5 +2286,7 @@ module.exports = {
   setJobStatus,
   VALID_GENDERS,
   listEmployees,
-  getEmployeeByNo
+  getEmployeeByNo,
+  createEmployee,
+  updateEmployee
 };
