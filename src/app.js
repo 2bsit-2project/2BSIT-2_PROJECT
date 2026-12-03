@@ -42,7 +42,8 @@ const {
   listEmployees,
   getEmployeeByNo,
   createEmployee,
-  updateEmployee
+  updateEmployee,
+  setEmployeeStatus
 } = require('./config/db');
 const {
   PERMISSION_MODULES,
@@ -377,6 +378,50 @@ app.put('/api/employees/:empno', requireDelegatedPermission('employees.edit'), a
   } catch (error) {
     console.error('Unable to update employee:', error.message);
     return res.status(500).json({ message: 'Unable to update employee.' });
+  }
+});
+
+app.delete('/api/employees/:empno', requireDelegatedPermission('employees.delete'), async (req, res) => {
+  try {
+    const existing = await getEmployeeByNo(req.params.empno);
+    if (!existing) {
+      return res.status(404).json({ message: 'Employee not found.' });
+    }
+
+    const rawSepDate = String(req.body?.sepdate ?? '').trim();
+    if (rawSepDate) {
+      if (!isValidIsoDate(rawSepDate)) {
+        return res.status(400).json({ message: 'Separation date must be in YYYY-MM-DD format.' });
+      }
+      if (existing.hiredate && rawSepDate < existing.hiredate) {
+        return res.status(400).json({ message: 'Separation date cannot be earlier than hire date.' });
+      }
+    }
+
+    const employee = await setEmployeeStatus(req.params.empno, 'Inactive', rawSepDate || null);
+    return res.json({
+      message: 'Employee deactivated successfully.',
+      employee
+    });
+  } catch (error) {
+    console.error('Unable to deactivate employee:', error.message);
+    return res.status(500).json({ message: 'Unable to deactivate employee.' });
+  }
+});
+
+app.patch('/api/employees/:empno/restore', requireDelegatedPermission('employees.delete'), async (req, res) => {
+  try {
+    const employee = await setEmployeeStatus(req.params.empno, 'Active', null);
+    if (!employee) {
+      return res.status(404).json({ message: 'Employee not found.' });
+    }
+    return res.json({
+      message: 'Employee restored successfully.',
+      employee
+    });
+  } catch (error) {
+    console.error('Unable to restore employee:', error.message);
+    return res.status(500).json({ message: 'Unable to restore employee.' });
   }
 });
 
