@@ -33,6 +33,9 @@ const {
   VALID_GENDERS,
   DEFAULT_EMPLOYEES
 } = require('./employees-seed');
+const {
+  DEFAULT_JOB_HISTORY
+} = require('./job-history-seed');
 
 const useSsl = Boolean(
   DB_SSL
@@ -82,6 +85,9 @@ const inMemoryPriceHistory = DEFAULT_PRICE_HISTORY.map((entry) => ({
 const inMemoryEmployees = DEFAULT_EMPLOYEES.map((employee) => ({
   ...employee,
   stamp: new Date().toISOString()
+}));
+const inMemoryJobHistory = DEFAULT_JOB_HISTORY.map((entry) => ({
+  ...entry
 }));
 let nextUserId = 1;
 
@@ -213,6 +219,28 @@ async function initializeDatabase() {
            VALUES ($1, $2, $3, $4, $5, $6, $7, $8)
            ON CONFLICT (empno) DO NOTHING`,
           [emp.empno, emp.lastname, emp.firstname, emp.gender, emp.birthdate, emp.hiredate, emp.sepdate, emp.status]
+        );
+      }
+    }
+
+    await pool.query(`
+      CREATE TABLE IF NOT EXISTS jobhistory (
+        empno VARCHAR(5) NOT NULL,
+        jobcode VARCHAR(4) NOT NULL,
+        effdate DATE NOT NULL,
+        salary NUMERIC(10, 2) NOT NULL CHECK (salary >= 0),
+        deptcode VARCHAR(5) NOT NULL,
+        PRIMARY KEY (empno, jobcode, effdate)
+      );
+    `);
+    const jobHistoryCountResult = await pool.query('SELECT COUNT(*)::int AS count FROM jobhistory');
+    if (jobHistoryCountResult.rows[0]?.count === 0) {
+      for (const entry of DEFAULT_JOB_HISTORY) {
+        await pool.query(
+          `INSERT INTO jobhistory (empno, jobcode, effdate, salary, deptcode)
+           VALUES ($1, $2, $3, $4, $5)
+           ON CONFLICT (empno, jobcode, effdate) DO NOTHING`,
+          [entry.empno, entry.jobcode, entry.effdate, entry.salary, entry.deptcode]
         );
       }
     }
@@ -1821,6 +1849,164 @@ async function setEmployeeStatus(empno, status, sepdate = null) {
   return { ...target };
 }
 
+function jobHistoryRowToRecord(row) {
+  return {
+    empno: row.empno,
+    jobcode: String(row.jobcode || '').trim().toUpperCase(),
+    effdate: formatOptionalDate(row.effdate),
+    salary: Number(row.salary),
+    deptcode: String(row.deptcode || '').trim().toUpperCase()
+  };
+}
+
+async function listJobHistory(empno) {
+  const normalizedNo = normalizeEmpNo(empno);
+
+  if (dbStatus === 'connected') {
+    const result = await pool.query(
+      `SELECT empno, jobcode, effdate, salary, deptcode
+       FROM jobhistory
+       WHERE UPPER(empno) = $1
+       ORDER BY effdate DESC, jobcode ASC`,
+      [normalizedNo]
+    );
+    return result.rows.map(jobHistoryRowToRecord);
+  }
+
+  return inMemoryJobHistory
+    .filter((entry) => normalizeEmpNo(entry.empno) === normalizedNo)
+    .sort((a, b) => b.effdate.localeCompare(a.effdate))
+    .map((entry) => ({ ...entry }));
+}
+
+async function addJobHistory(empno, { jobcode, effdate, salary, deptcode }) {
+  const normalizedNo = normalizeEmpNo(empno);
+  const normalizedJob = String(jobcode || '').trim().toUpperCase();
+  const normalizedDept = String(deptcode || '').trim().toUpperCase();
+  const targetDate = formatOptionalDate(effdate);
+  const numericSalary = Number(Number(salary).toFixed(2));
+
+  if (dbStatus === 'connected') {
+    const duplicate = await pool.query(
+      'SELECT 1 FROM jobhistory WHERE UPPER(empno) = $1 AND effdate = $2 LIMIT 1',
+      [normalizedNo, targetDate]
+    );
+    if (duplicate.rows.length > 0) {
+      const error = new Error(`A job history entry already exists for ${normalizedNo} on ${targetDate}.`);
+      error.code = 'DUPLICATE_JOB_HISTORY';
+      throw error;
+    }
+
+    const result = await pool.query(
+      `INSERT INTO jobhistory (empno, jobcode, effdate, salary, deptcode)
+       VALUES ($1, $2, $3, $4, $5)
+       RETURNING empno, jobcode, effdate, salary, deptcode`,
+      [normalizedNo, normalizedJob, targetDate, numericSalary, normalizedDept]
+    );
+    return jobHistoryRowToRecord(result.rows[0]);
+  }
+
+  const duplicate = inMemoryJobHistory.some(
+    (entry) => normalizeEmpNo(entry.empno) === normalizedNo && entry.effdate === targetDate
+  );
+  if (duplicate) {
+    const error = new Error(`A job history entry already exists for ${normalizedNo} on ${targetDate}.`);
+    error.code = 'DUPLICATE_JOB_HISTORY';
+    throw error;
+  }
+
+  const record = {
+    empno: normalizedNo,
+    jobcode: normalizedJob,
+    effdate: targetDate,
+    salary: numericSalary,
+    deptcode: normalizedDept
+  };
+  inMemoryJobHistory.push(record);
+  return { ...record };
+}
+
+async function updateJobHistory(empno, effdate, { jobcode, effdate: newEffdate, salary, deptcode }) {
+  const normalizedNo = normalizeEmpNo(empno);
+  const oldDate = formatOptionalDate(effdate);
+  const targetDate = formatOptionalDate(newEffdate) || oldDate;
+  const normalizedJob = String(jobcode || '').trim().toUpperCase();
+  const normalizedDept = String(deptcode || '').trim().toUpperCase();
+  const numericSalary = Number(Number(salary).toFixed(2));
+
+  if (dbStatus === 'connected') {
+    if (targetDate !== oldDate) {
+      const duplicate = await pool.query(
+        'SELECT 1 FROM jobhistory WHERE UPPER(empno) = $1 AND effdate = $2 LIMIT 1',
+        [normalizedNo, targetDate]
+      );
+      if (duplicate.rows.length > 0) {
+        const error = new Error(`A job history entry already exists for ${normalizedNo} on ${targetDate}.`);
+        error.code = 'DUPLICATE_JOB_HISTORY';
+        throw error;
+      }
+    }
+
+    const result = await pool.query(
+      `UPDATE jobhistory
+       SET jobcode = $3,
+           effdate = $4,
+           salary = $5,
+           deptcode = $6
+       WHERE UPPER(empno) = $1 AND effdate = $2
+       RETURNING empno, jobcode, effdate, salary, deptcode`,
+      [normalizedNo, oldDate, normalizedJob, targetDate, numericSalary, normalizedDept]
+    );
+    return result.rows[0] ? jobHistoryRowToRecord(result.rows[0]) : null;
+  }
+
+  const target = inMemoryJobHistory.find(
+    (entry) => normalizeEmpNo(entry.empno) === normalizedNo && entry.effdate === oldDate
+  );
+  if (!target) {
+    return null;
+  }
+  if (targetDate !== oldDate) {
+    const duplicate = inMemoryJobHistory.some(
+      (entry) => normalizeEmpNo(entry.empno) === normalizedNo && entry.effdate === targetDate
+    );
+    if (duplicate) {
+      const error = new Error(`A job history entry already exists for ${normalizedNo} on ${targetDate}.`);
+      error.code = 'DUPLICATE_JOB_HISTORY';
+      throw error;
+    }
+  }
+  target.jobcode = normalizedJob;
+  target.effdate = targetDate;
+  target.salary = numericSalary;
+  target.deptcode = normalizedDept;
+  return { ...target };
+}
+
+async function deleteJobHistory(empno, effdate) {
+  const normalizedNo = normalizeEmpNo(empno);
+  const targetDate = formatOptionalDate(effdate);
+
+  if (dbStatus === 'connected') {
+    const result = await pool.query(
+      `DELETE FROM jobhistory
+       WHERE UPPER(empno) = $1 AND effdate = $2
+       RETURNING empno, jobcode, effdate, salary, deptcode`,
+      [normalizedNo, targetDate]
+    );
+    return result.rows[0] ? jobHistoryRowToRecord(result.rows[0]) : null;
+  }
+
+  const index = inMemoryJobHistory.findIndex(
+    (entry) => normalizeEmpNo(entry.empno) === normalizedNo && entry.effdate === targetDate
+  );
+  if (index === -1) {
+    return null;
+  }
+  const [removed] = inMemoryJobHistory.splice(index, 1);
+  return { ...removed };
+}
+
 module.exports = {
   pool,
   connectDatabase,
@@ -1868,5 +2054,9 @@ module.exports = {
   getEmployeeByNo,
   createEmployee,
   updateEmployee,
-  setEmployeeStatus
+  setEmployeeStatus,
+  listJobHistory,
+  addJobHistory,
+  updateJobHistory,
+  deleteJobHistory
 };
