@@ -82,6 +82,16 @@ const PERMISSION_MODULES = [
       { id: 'edit', label: 'Edit jobs' },
       { id: 'delete', label: 'Delete or restore jobs' }
     ]
+  },
+  {
+    id: 'employees',
+    label: 'Employees',
+    actions: [
+      { id: 'view', label: 'View employees' },
+      { id: 'create', label: 'Add employees' },
+      { id: 'edit', label: 'Edit employees' },
+      { id: 'delete', label: 'Delete or restore employees' }
+    ]
   }
 ];
 
@@ -114,7 +124,11 @@ const DEFAULT_ADMIN_PERMISSIONS = [
   'jobs.view',
   'jobs.create',
   'jobs.edit',
-  'jobs.delete'
+  'jobs.delete',
+  'employees.view',
+  'employees.create',
+  'employees.edit',
+  'employees.delete'
 ];
 
 const DASHBOARD_MODULES = [
@@ -174,6 +188,13 @@ const DASHBOARD_MODULES = [
     description: 'View, add, edit, and manage Hope, Inc. job roles.',
     href: '/jobs',
     requires: ['jobs.view']
+  },
+  {
+    id: 'employees',
+    label: 'Employees',
+    description: 'Search, filter, and review Hope, Inc. employee records.',
+    href: '/employees',
+    requires: ['employees.view']
   }
 ];
 
