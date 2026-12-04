@@ -60,6 +60,12 @@ const {
   deleteJobHistory
 } = require('./config/db');
 const {
+  getNextTransNo,
+  listSales,
+  getSaleByNo,
+  createSale
+} = require('./config/sales-db');
+const {
   PERMISSION_MODULES,
   ALL_PERMISSIONS,
   DEFAULT_ADMIN_PERMISSIONS,
@@ -1816,6 +1822,58 @@ app.put('/api/users/:id/permissions', requireDelegatedPermission('rights.manage'
   } catch (error) {
     console.error('Unable to update administrator rights:', error.message);
     return res.status(500).json({ message: 'Unable to update administrator rights.' });
+  }
+});
+
+app.get('/sales', requireAuthenticatedPage, requireModulePage('sales.view', ['admin', 'superadmin']), (req, res) => {
+  res.sendFile(path.join(__dirname, '..', 'public', 'sales.html'));
+});
+
+app.get('/api/sales/next-number', requireDelegatedPermission('sales.create'), async (req, res) => {
+  try {
+    const transno = await getNextTransNo();
+    return res.json({ transno });
+  } catch (error) {
+    return res.status(500).json({ message: 'Unable to generate next transaction number.', error: error.message });
+  }
+});
+
+app.get('/api/sales', requireDelegatedPermission('sales.view'), async (req, res) => {
+  try {
+    const sales = await listSales({
+      search: req.query.search,
+      status: req.query.status
+    });
+    return res.json({ sales });
+  } catch (error) {
+    return res.status(500).json({ message: 'Unable to load sales.', error: error.message });
+  }
+});
+
+app.get('/api/sales/:transno', requireDelegatedPermission('sales.view'), async (req, res) => {
+  try {
+    const sale = await getSaleByNo(req.params.transno);
+    if (!sale) {
+      return res.status(404).json({ message: 'Sale transaction not found.' });
+    }
+    return res.json({ sale });
+  } catch (error) {
+    return res.status(500).json({ message: 'Unable to load sale transaction.', error: error.message });
+  }
+});
+
+app.post('/api/sales', requireDelegatedPermission('sales.create'), async (req, res) => {
+  try {
+    const sale = await createSale(req.body || {});
+    return res.status(201).json({
+      message: 'Sale created successfully.',
+      sale
+    });
+  } catch (error) {
+    if (error.code === 'INVALID_SALE') {
+      return res.status(400).json({ message: error.message });
+    }
+    return res.status(500).json({ message: 'Unable to create sale.', error: error.message });
   }
 });
 
