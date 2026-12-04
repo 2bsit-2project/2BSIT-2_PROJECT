@@ -153,7 +153,7 @@ test('admin can manage users while regular users cannot', async () => {
     assert.equal(superAdminModulesResponse.status, 200);
     const superAdminDashboardModules = (await superAdminModulesResponse.json()).modules;
     assert.deepEqual(superAdminDashboardModules.map((module) => module.id), [
-      'users', 'accounts', 'roles', 'rights', 'customers', 'products', 'departments', 'jobs', 'employees', 'sales', 'reports'
+      'users', 'accounts', 'roles', 'rights', 'customers', 'products', 'departments', 'jobs', 'employees', 'sales', 'reports', 'audit_logs'
     ]);
     assert.equal(superAdminDashboardModules[0].href, '/superadmin/users#accounts');
     const superAdminUsers = await fetch(`${baseUrl}/api/superadmin/users`, {

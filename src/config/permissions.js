@@ -135,6 +135,13 @@ const PERMISSION_MODULES = [
       { id: 'top_products', label: 'Top Products' },
       { id: 'top_sales', label: 'Top Sales' }
     ]
+  },
+  {
+    id: 'audit_logs',
+    label: 'Audit logs',
+    actions: [
+      { id: 'view', label: 'View audit logs' }
+    ]
   }
 ];
 
@@ -280,6 +287,13 @@ const DASHBOARD_MODULES = [
       'reports.top_products',
       'reports.top_sales'
     ]
+  },
+  {
+    id: 'audit_logs',
+    label: 'Audit logs',
+    description: 'Inspect superadmin audit trail for additions, edits, deletes, and restores.',
+    href: '/audit-logs',
+    requires: ['audit_logs.view']
   }
 ];
 
