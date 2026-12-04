@@ -112,6 +112,16 @@ const PERMISSION_MODULES = [
       { id: 'edit', label: 'Edit sales' },
       { id: 'delete', label: 'Delete or restore sales' }
     ]
+  },
+  {
+    id: 'sales_details',
+    label: 'Sale details',
+    actions: [
+      { id: 'view', label: 'View sale details' },
+      { id: 'create', label: 'Add sale line items' },
+      { id: 'edit', label: 'Edit sale line items' },
+      { id: 'delete', label: 'Delete sale line items' }
+    ]
   }
 ];
 
@@ -156,7 +166,11 @@ const DEFAULT_ADMIN_PERMISSIONS = [
   'sales.view',
   'sales.create',
   'sales.edit',
-  'sales.delete'
+  'sales.delete',
+  'sales_details.view',
+  'sales_details.create',
+  'sales_details.edit',
+  'sales_details.delete'
 ];
 
 const DASHBOARD_MODULES = [

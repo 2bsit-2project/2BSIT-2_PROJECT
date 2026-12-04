@@ -59,12 +59,14 @@
       .role-badge { border: 1px solid rgba(255,255,255,0.8); border-radius: 999px; padding: 7px 12px; background: rgba(255,255,255,0.85); color: #475569; font-size: 0.68rem; font-weight: 700; letter-spacing: 0.08em; text-transform: uppercase; }
       .btn-primary { height: 38px; border: 0; border-radius: 8px; padding: 0 16px; background: var(--primary); color: #fff; font: inherit; font-size: 0.84rem; font-weight: 600; cursor: pointer; }
       .btn-primary:hover { background: var(--primary-hover); }
-      .btn-secondary { height: 36px; border: 1px solid #cbd5e1; border-radius: 8px; padding: 0 12px; background: #fff; color: var(--text); font: inherit; font-size: 0.8rem; font-weight: 600; cursor: pointer; }
+      .btn-secondary { height: 34px; border: 1px solid #cbd5e1; border-radius: 8px; padding: 0 12px; background: #fff; color: var(--text); font: inherit; font-size: 0.8rem; font-weight: 600; cursor: pointer; }
       .btn-secondary:hover { background: #eff6ff; border-color: #93c5fd; color: var(--primary); }
+      .btn-danger { height: 34px; border: 1px solid #fecaca; border-radius: 8px; padding: 0 10px; background: #fef2f2; color: var(--danger); font: inherit; font-size: 0.78rem; font-weight: 600; cursor: pointer; }
+      .btn-danger:hover { background: #fee2e2; }
       .panel { border: 1px solid var(--border); border-radius: 12px; background: var(--panel); box-shadow: 0 8px 20px rgba(34,49,72,0.05); overflow: hidden; margin-bottom: 20px; }
       .form-panel { display: none; padding: 20px 22px; }
       .form-panel.open { display: block; }
-      .form-header { display: flex; align-items: center; justify-content: space-between; margin-bottom: 16px; }
+      .form-header { display: flex; align-items: center; justify-content: space-between; margin-bottom: 16px; gap: 12px; }
       .form-header h2 { margin: 0; font-size: 1.05rem; }
       .form-grid { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 14px; }
       .field { display: flex; flex-direction: column; gap: 6px; }
@@ -81,6 +83,7 @@
       th { background: #f8fafc; color: #475569; font-size: 0.72rem; font-weight: 700; letter-spacing: 0.06em; text-transform: uppercase; }
       tbody tr:hover { background: #f8fafc; }
       .code-cell { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-weight: 600; color: var(--primary); white-space: nowrap; }
+      .num { text-align: right; font-variant-numeric: tabular-nums; }
       .pill { display: inline-block; border-radius: 999px; padding: 3px 10px; font-size: 0.72rem; font-weight: 700; }
       .pill-active { background: #dcfce7; color: #166534; }
       .pill-deleted { background: #fee2e2; color: #991b1b; }
@@ -89,6 +92,9 @@
       .status-banner.visible { display: block; }
       .status-banner.error { border: 1px solid #fecaca; background: #fef2f2; color: var(--danger); }
       .status-banner.success { border: 1px solid #bbf7d0; background: #f0fdf4; color: var(--success); }
+      .detail-summary { display: flex; flex-wrap: wrap; gap: 18px; padding: 14px 18px; background: #f8fafc; border-bottom: 1px solid var(--border); font-size: 0.85rem; }
+      .detail-total { margin-left: auto; font-weight: 700; color: var(--primary); }
+      .action-group { display: flex; gap: 8px; flex-wrap: wrap; }
       @media (max-width: 900px) { body { grid-template-columns: 1fr; } aside { position: static; height: auto; } .form-grid { grid-template-columns: 1fr; } }
     </style>
   </head>
@@ -110,7 +116,7 @@
       <div class="page-heading">
         <div>
           <h1>Sales Transactions</h1>
-          <p class="subtitle">Browse sales headers, search transactions, and create new sales.</p>
+          <p class="subtitle">Manage sales headers and transaction line items with automatic price lookup.</p>
         </div>
         <div class="heading-actions">
           <span class="role-badge" id="user-role">Loading</span>
@@ -168,10 +174,55 @@
                 <th>Customer</th>
                 <th>Salesperson</th>
                 <th>Status</th>
+                <th>Actions</th>
               </tr>
             </thead>
             <tbody id="sales-tbody">
-              <tr><td colspan="5" class="state-box">Loading sales...</td></tr>
+              <tr><td colspan="6" class="state-box">Loading sales...</td></tr>
+            </tbody>
+          </table>
+        </div>
+      </section>
+
+      <section class="panel form-panel" id="details-panel">
+        <div class="form-header">
+          <h2 id="details-heading">Sale Details</h2>
+          <button class="btn-secondary" id="close-details-btn" type="button">Close</button>
+        </div>
+        <div class="detail-summary" id="detail-summary"></div>
+        <form id="detail-form" style="padding: 16px 0; display:none;">
+          <div class="form-grid">
+            <div class="field">
+              <label for="detail-product">Product</label>
+              <select id="detail-product" required></select>
+            </div>
+            <div class="field">
+              <label for="detail-unitprice">Unit Price (As of Sales Date)</label>
+              <input id="detail-unitprice" type="text" readonly placeholder="Auto-filled" />
+            </div>
+            <div class="field">
+              <label for="detail-quantity">Quantity</label>
+              <input id="detail-quantity" type="number" step="0.01" min="0.01" required />
+            </div>
+            <div class="field" style="justify-content: flex-end;">
+              <button class="btn-primary" id="detail-submit-btn" type="submit">Add Line Item</button>
+            </div>
+          </div>
+        </form>
+        <div class="table-wrap">
+          <table>
+            <thead>
+              <tr>
+                <th>Product</th>
+                <th>Description</th>
+                <th class="num">Unit Price</th>
+                <th class="num">Qty</th>
+                <th class="num">Line Amount</th>
+                <th>Actions</th>
+              </tr>
+            </thead>
+            <tbody id="details-tbody">
+              <tr><td colspan="6" class="state-box">Select a transaction to view line items.</td></tr>
             </tbody>
           </table>
         </div>
@@ -181,6 +232,8 @@
     <script>
       let currentUser = null;
       let userPermissions = [];
+      let selectedSale = null;
+      let editingProdCode = null;
 
       const els = {
         sidebarNav: document.getElementById('sidebar-nav'),
@@ -201,7 +254,17 @@
         searchInput: document.getElementById('search-input'),
         statusFilter: document.getElementById('status-filter'),
         statusBanner: document.getElementById('status-banner'),
-        salesTbody: document.getElementById('sales-tbody')
+        salesTbody: document.getElementById('sales-tbody'),
+        detailsPanel: document.getElementById('details-panel'),
+        detailsHeading: document.getElementById('details-heading'),
+        closeDetailsBtn: document.getElementById('close-details-btn'),
+        detailSummary: document.getElementById('detail-summary'),
+        detailForm: document.getElementById('detail-form'),
+        detailProduct: document.getElementById('detail-product'),
+        detailUnitprice: document.getElementById('detail-unitprice'),
+        detailQuantity: document.getElementById('detail-quantity'),
+        detailSubmitBtn: document.getElementById('detail-submit-btn'),
+        detailsTbody: document.getElementById('details-tbody')
       };
 
       function showBanner(message, type) {
@@ -212,6 +275,10 @@
       function clearBanner() {
         els.statusBanner.textContent = '';
         els.statusBanner.className = 'status-banner';
+      }
+
+      function formatMoney(value) {
+        return Number(value || 0).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
       }
 
       function escapeHtml(text) {
@@ -252,9 +319,10 @@
       }
 
       async function loadDropdowns() {
-        const [custRes, empRes] = await Promise.all([
+        const [custRes, empRes, prodRes] = await Promise.all([
           fetch('/api/customers?status=Active'),
-          fetch('/api/employees?status=Active')
+          fetch('/api/employees?status=Active'),
+          fetch('/api/products?status=Active')
         ]);
         if (custRes.ok) {
           const { customers } = await custRes.json();
@@ -265,6 +333,11 @@
           const { employees } = await empRes.json();
           els.saleEmployee.innerHTML = '<option value="">Select salesperson...</option>' +
             (employees || []).map((e) => `<option value="${escapeHtml(e.empno)}">${escapeHtml(e.empno)} - ${escapeHtml(e.firstname)} ${escapeHtml(e.lastname)}</option>`).join('');
+        }
+        if (prodRes.ok) {
+          const { products } = await prodRes.json();
+          els.detailProduct.innerHTML = '<option value="">Select product...</option>' +
+            (products || []).map((p) => `<option value="${escapeHtml(p.prodcode)}">${escapeHtml(p.prodcode)} - ${escapeHtml(p.description)}</option>`).join('');
         }
       }
 
@@ -287,12 +360,12 @@
         if (els.statusFilter.value) params.set('status', els.statusFilter.value);
         const res = await fetch(`/api/sales?${params.toString()}`);
         if (!res.ok) {
-          els.salesTbody.innerHTML = '<tr><td colspan="5" class="state-box">Unable to load sales.</td></tr>';
+          els.salesTbody.innerHTML = '<tr><td colspan="6" class="state-box">Unable to load sales.</td></tr>';
           return;
         }
         const { sales } = await res.json();
         if (!sales || sales.length === 0) {
-          els.salesTbody.innerHTML = '<tr><td colspan="5" class="state-box">No sales transactions found.</td></tr>';
+          els.salesTbody.innerHTML = '<tr><td colspan="6" class="state-box">No sales transactions found.</td></tr>';
           return;
         }
         els.salesTbody.innerHTML = sales.map((s) => `
@@ -302,6 +375,81 @@
             <td>${escapeHtml(s.custno)} — ${escapeHtml(s.custname)}</td>
             <td>${escapeHtml(s.empno)} — ${escapeHtml(s.empname)}</td>
             <td><span class="pill ${s.status === 'Active' ? 'pill-active' : 'pill-deleted'}">${escapeHtml(s.status)}</span></td>
+            <td>
+              <button class="btn-secondary" type="button" data-view-details="${escapeHtml(s.transno)}">Line Items</button>
+            </td>
+          </tr>
+        `).join('');
+      }
+
+      function resetDetailForm() {
+        editingProdCode = null;
+        els.detailProduct.disabled = false;
+        els.detailProduct.value = '';
+        els.detailUnitprice.value = '';
+        els.detailQuantity.value = '';
+        els.detailSubmitBtn.textContent = 'Add Line Item';
+      }
+
+      async function lookupPrice() {
+        const prodcode = els.detailProduct.value;
+        if (!prodcode || !selectedSale) {
+          els.detailUnitprice.value = '';
+          return;
+        }
+        const res = await fetch(`/api/products/${encodeURIComponent(prodcode)}/price-as-of?date=${encodeURIComponent(selectedSale.salesdate)}`);
+        if (res.ok) {
+          const { price } = await res.json();
+          els.detailUnitprice.value = `${formatMoney(price.unitprice)} (eff. ${price.effdate})`;
+        } else {
+          els.detailUnitprice.value = 'No price on file';
+        }
+      }
+
+      async function openSaleDetails(transno) {
+        clearBanner();
+        const res = await fetch(`/api/sales/${encodeURIComponent(transno)}/details`);
+        if (!res.ok) {
+          const err = await res.json().catch(() => ({}));
+          showBanner(err.message || 'Unable to load sale details.', 'error');
+          return;
+        }
+        const data = await res.json();
+        selectedSale = data.sale;
+        resetDetailForm();
+        els.detailsHeading.textContent = `Sale Details — ${selectedSale.transno}`;
+        els.detailSummary.innerHTML = `
+          <span><strong>Date:</strong> ${escapeHtml(selectedSale.salesdate)}</span>
+          <span><strong>Customer:</strong> ${escapeHtml(selectedSale.custno)} — ${escapeHtml(selectedSale.custname)}</span>
+          <span><strong>Salesperson:</strong> ${escapeHtml(selectedSale.empno)} — ${escapeHtml(selectedSale.empname)}</span>
+          <span class="detail-total">Total: ${formatMoney(data.saleTotal)}</span>
+        `;
+        const canAdd = userPermissions.includes('sales_details.create') && selectedSale.status === 'Active';
+        els.detailForm.style.display = canAdd ? 'block' : 'none';
+        renderDetailsTable(data.details || []);
+        els.detailsPanel.classList.add('open');
+      }
+
+      function renderDetailsTable(details) {
+        if (!details.length) {
+          els.detailsTbody.innerHTML = '<tr><td colspan="6" class="state-box">No line items recorded yet.</td></tr>';
+          return;
+        }
+        const canEdit = userPermissions.includes('sales_details.edit') && selectedSale.status === 'Active';
+        const canDelete = userPermissions.includes('sales_details.delete') && selectedSale.status === 'Active';
+        els.detailsTbody.innerHTML = details.map((d) => `
+          <tr>
+            <td class="code-cell">${escapeHtml(d.prodcode)}</td>
+            <td>${escapeHtml(d.description)}</td>
+            <td class="num">${formatMoney(d.unitprice)}</td>
+            <td class="num">${escapeHtml(d.quantity)}</td>
+            <td class="num">${formatMoney(d.lineAmount)}</td>
+            <td>
+              <div class="action-group">
+                ${canEdit ? `<button class="btn-secondary" type="button" data-edit-detail="${escapeHtml(d.prodcode)}" data-qty="${escapeHtml(d.quantity)}">Edit</button>` : ''}
+                ${canDelete ? `<button class="btn-danger" type="button" data-delete-detail="${escapeHtml(d.prodcode)}">Delete</button>` : ''}
+              </div>
+            </td>
           </tr>
         `).join('');
       }
@@ -309,8 +457,45 @@
       els.newSaleBtn.addEventListener('click', openNewSaleForm);
       els.closeSaleFormBtn.addEventListener('click', () => els.saleFormPanel.classList.remove('open'));
       els.cancelSaleBtn.addEventListener('click', () => els.saleFormPanel.classList.remove('open'));
+      els.closeDetailsBtn.addEventListener('click', () => els.detailsPanel.classList.remove('open'));
       els.searchInput.addEventListener('input', loadSales);
       els.statusFilter.addEventListener('change', loadSales);
+      els.detailProduct.addEventListener('change', lookupPrice);
+
+      els.salesTbody.addEventListener('click', (event) => {
+        const btn = event.target.closest('[data-view-details]');
+        if (btn) {
+          openSaleDetails(btn.getAttribute('data-view-details'));
+        }
+      });
+
+      els.detailsTbody.addEventListener('click', async (event) => {
+        const editBtn = event.target.closest('[data-edit-detail]');
+        if (editBtn && selectedSale) {
+          editingProdCode = editBtn.getAttribute('data-edit-detail');
+          els.detailProduct.value = editingProdCode;
+          els.detailProduct.disabled = true;
+          els.detailQuantity.value = editBtn.getAttribute('data-qty');
+          els.detailSubmitBtn.textContent = 'Update Quantity';
+          els.detailForm.style.display = 'block';
+          await lookupPrice();
+          return;
+        }
+        const delBtn = event.target.closest('[data-delete-detail]');
+        if (delBtn && selectedSale) {
+          const prodcode = delBtn.getAttribute('data-delete-detail');
+          const res = await fetch(`/api/sales/${encodeURIComponent(selectedSale.transno)}/details/${encodeURIComponent(prodcode)}`, {
+            method: 'DELETE'
+          });
+          const data = await res.json();
+          if (!res.ok) {
+            showBanner(data.message || 'Unable to delete line item.', 'error');
+            return;
+          }
+          showBanner(`Removed ${prodcode} from ${selectedSale.transno}.`, 'success');
+          await openSaleDetails(selectedSale.transno);
+        }
+      });
 
       els.saleForm.addEventListener('submit', async (event) => {
         event.preventDefault();
@@ -332,6 +517,31 @@
         els.saleFormPanel.classList.remove('open');
         showBanner(`Sale ${data.sale.transno} created successfully.`, 'success');
         await loadSales();
+        await openSaleDetails(data.sale.transno);
+      });
+
+      els.detailForm.addEventListener('submit', async (event) => {
+        event.preventDefault();
+        if (!selectedSale) return;
+        clearBanner();
+        const prodcode = editingProdCode || els.detailProduct.value;
+        const quantity = Number(els.detailQuantity.value);
+        const url = editingProdCode
+          ? `/api/sales/${encodeURIComponent(selectedSale.transno)}/details/${encodeURIComponent(prodcode)}`
+          : `/api/sales/${encodeURIComponent(selectedSale.transno)}/details`;
+        const method = editingProdCode ? 'PATCH' : 'POST';
+        const res = await fetch(url, {
+          method,
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify(editingProdCode ? { quantity } : { prodcode, quantity })
+        });
+        const data = await res.json();
+        if (!res.ok) {
+          showBanner(data.message || 'Unable to save line item.', 'error');
+          return;
+        }
+        showBanner(data.message || 'Line item saved.', 'success');
+        await openSaleDetails(selectedSale.transno);
       });
 
       els.logoutBtn.addEventListener('click', async () => {
