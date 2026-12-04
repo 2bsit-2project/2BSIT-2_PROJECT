@@ -138,7 +138,10 @@
         { id: 'products', label: 'Product Master List', permission: 'reports.products', endpoint: '/api/reports/products' },
         { id: 'active_employees', label: 'Active Employees', permission: 'reports.active_employees', endpoint: '/api/reports/employees/active' },
         { id: 'all_employees', label: 'All Employees', permission: 'reports.all_employees', endpoint: '/api/reports/employees/all' },
-        { id: 'employee_job_history', label: 'Employee Job History', permission: 'reports.employee_job_history', endpoint: '/api/reports/employees/job-history' }
+        { id: 'employee_job_history', label: 'Employee Job History', permission: 'reports.employee_job_history', endpoint: '/api/reports/employees/job-history' },
+        { id: 'top_customers', label: 'Top Customers', permission: 'reports.top_customers', endpoint: '/api/reports/top-customers', topReport: true },
+        { id: 'top_products', label: 'Top Products', permission: 'reports.top_products', endpoint: '/api/reports/top-products', topReport: true },
+        { id: 'top_sales', label: 'Top Sales', permission: 'reports.top_sales', endpoint: '/api/reports/top-sales', topReport: true }
       ];
 
       const els = {
@@ -226,6 +229,18 @@
             <button class="btn-primary" id="run-filter-btn" type="button" style="height:36px;">Apply</button>
           `;
           document.getElementById('run-filter-btn').addEventListener('click', () => loadReportData(reportId));
+        } else if (['top_customers', 'top_products', 'top_sales'].includes(reportId)) {
+          els.filters.style.display = 'flex';
+          els.filters.innerHTML = `
+            <label for="filter-start" style="font-size:0.82rem;font-weight:600;">From:</label>
+            <input id="filter-start" type="date" />
+            <label for="filter-end" style="font-size:0.82rem;font-weight:600;">To:</label>
+            <input id="filter-end" type="date" />
+            <label for="filter-topn" style="font-size:0.82rem;font-weight:600;">Top N:</label>
+            <input id="filter-topn" type="number" min="1" max="100" value="10" style="width:80px;" />
+            <button class="btn-primary" id="run-filter-btn" type="button" style="height:36px;">Run</button>
+          `;
+          document.getElementById('run-filter-btn').addEventListener('click', () => loadReportData(reportId));
         }
         await loadReportData(reportId);
       }
@@ -233,13 +248,20 @@
       async function loadReportData(reportId) {
         const report = REPORTS.find((r) => r.id === reportId);
         if (!report) return;
-        let url = report.endpoint;
+        const params = new URLSearchParams();
         if (reportId === 'employee_job_history') {
           const empnoEl = document.getElementById('filter-empno');
-          if (empnoEl && empnoEl.value.trim()) {
-            url += `?empno=${encodeURIComponent(empnoEl.value.trim())}`;
-          }
+          if (empnoEl && empnoEl.value.trim()) params.set('empno', empnoEl.value.trim());
+        } else if (report.topReport) {
+          const startEl = document.getElementById('filter-start');
+          const endEl = document.getElementById('filter-end');
+          const topEl = document.getElementById('filter-topn');
+          if (startEl && startEl.value) params.set('startDate', startEl.value);
+          if (endEl && endEl.value) params.set('endDate', endEl.value);
+          if (topEl && topEl.value) params.set('topN', topEl.value);
         }
+        const query = params.toString();
+        const url = query ? `${report.endpoint}?${query}` : report.endpoint;
         const res = await fetch(url);
         if (!res.ok) {
           els.tbody.innerHTML = '<tr><td class="state-box">Unable to load report.</td></tr>';
@@ -291,6 +313,47 @@
               <td class="num">${formatMoney(r.salary)}</td>
             </tr>
           `).join('') : '<tr><td colspan="6" class="state-box">No job history entries found.</td></tr>';
+          return;
+        }
+        if (reportId === 'top_customers') {
+          els.thead.innerHTML = '<tr><th>Rank</th><th>Customer No.</th><th>Customer Name</th><th class="num">Transactions</th><th class="num">Total Sales</th></tr>';
+          els.tbody.innerHTML = rows.length ? rows.map((r, i) => `
+            <tr>
+              <td>#${i + 1}</td>
+              <td class="code-cell">${escapeHtml(r.custno)}</td>
+              <td>${escapeHtml(r.custname)}</td>
+              <td class="num">${escapeHtml(r.transactionCount)}</td>
+              <td class="num">${formatMoney(r.totalSales)}</td>
+            </tr>
+          `).join('') : '<tr><td colspan="5" class="state-box">No customer sales found in this range.</td></tr>';
+          return;
+        }
+        if (reportId === 'top_products') {
+          els.thead.innerHTML = '<tr><th>Rank</th><th>Product Code</th><th>Description</th><th>Unit</th><th class="num">Qty Sold</th><th class="num">Total Revenue</th></tr>';
+          els.tbody.innerHTML = rows.length ? rows.map((r, i) => `
+            <tr>
+              <td>#${i + 1}</td>
+              <td class="code-cell">${escapeHtml(r.prodcode)}</td>
+              <td>${escapeHtml(r.description)}</td>
+              <td>${escapeHtml(r.unit)}</td>
+              <td class="num">${escapeHtml(r.totalQuantity)}</td>
+              <td class="num">${formatMoney(r.totalRevenue)}</td>
+            </tr>
+          `).join('') : '<tr><td colspan="6" class="state-box">No product sales found in this range.</td></tr>';
+          return;
+        }
+        if (reportId === 'top_sales') {
+          els.thead.innerHTML = '<tr><th>Rank</th><th>Trans No.</th><th>Sales Date</th><th>Customer</th><th>Salesperson</th><th class="num">Total Amount</th></tr>';
+          els.tbody.innerHTML = rows.length ? rows.map((r, i) => `
+            <tr>
+              <td>#${i + 1}</td>
+              <td class="code-cell">${escapeHtml(r.transno)}</td>
+              <td>${escapeHtml(r.salesdate)}</td>
+              <td>${escapeHtml(r.custno)} — ${escapeHtml(r.custname)}</td>
+              <td>${escapeHtml(r.empno)} — ${escapeHtml(r.empname)}</td>
+              <td class="num">${formatMoney(r.saleTotal)}</td>
+            </tr>
+          `).join('') : '<tr><td colspan="6" class="state-box">No sales transactions found in this range.</td></tr>';
         }
       }
 
