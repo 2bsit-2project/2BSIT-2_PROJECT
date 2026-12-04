@@ -124,6 +124,24 @@ test('sales list, search, new sale header, and line items with price lookup work
     assert.equal(payData.payment.amount, 100);
     assert.equal(payData.totalPaid, 100);
     assert.equal(payData.balance, 163.3);
+
+    const txBalRes = await fetch(`${baseUrl}/api/balances/transactions`, { headers: { Cookie: cookie } });
+    assert.equal(txBalRes.status, 200);
+    const txBal = (await txBalRes.json()).transactions;
+    const createdTxBal = txBal.find((t) => t.transno === created.transno);
+    assert.ok(createdTxBal);
+    assert.equal(createdTxBal.saleTotal, 263.3);
+    assert.equal(createdTxBal.totalPaid, 100);
+    assert.equal(createdTxBal.balance, 163.3);
+    assert.equal(createdTxBal.paymentStatus, 'Partial');
+
+    const custBalRes = await fetch(`${baseUrl}/api/balances/customers`, { headers: { Cookie: cookie } });
+    assert.equal(custBalRes.status, 200);
+    const custBal = (await custBalRes.json()).customers;
+    const c1 = custBal.find((c) => c.custno === 'C0001');
+    assert.ok(c1);
+    assert.ok(c1.totalSales > 0);
+    assert.equal(c1.balance, Math.round((c1.totalSales - c1.totalPaid) * 100) / 100);
   } finally {
     await new Promise((resolve) => server.close(resolve));
   }
