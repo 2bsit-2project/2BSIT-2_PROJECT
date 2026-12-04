@@ -1,0 +1,378 @@
+<!DOCTYPE html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Reports | Hope, Inc. ERP</title>
+    <style>
+      :root {
+        color-scheme: light;
+        --bg: #b7c3d2;
+        --sidebar: #0e1d2c;
+        --panel: #ffffff;
+        --primary: #3158e8;
+        --primary-hover: #2446c8;
+        --text: #17263f;
+        --muted: #64748b;
+        --border: #e2e8f0;
+        --danger: #b42318;
+      }
+      * { box-sizing: border-box; }
+      body {
+        display: grid;
+        grid-template-columns: 248px minmax(0, 1fr);
+        min-height: 100vh;
+        margin: 0;
+        background: var(--bg);
+        color: var(--text);
+        font-family: Inter, ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+      }
+      aside {
+        display: flex;
+        position: sticky;
+        top: 0;
+        height: 100vh;
+        flex-direction: column;
+        gap: 24px;
+        padding: 25px 19px 18px;
+        background: var(--sidebar);
+        color: #e8eef8;
+      }
+      .brand { display: flex; align-items: center; gap: 10px; color: #f2f6fc; font-size: 0.9rem; font-weight: 600; text-decoration: none; }
+      .brand-mark { display: grid; width: 31px; height: 31px; place-items: center; border-radius: 8px; background: #16bfd0; color: white; font-size: 1.05rem; font-weight: 800; }
+      nav { display: grid; gap: 5px; }
+      nav a { display: flex; min-height: 40px; align-items: center; gap: 10px; border-radius: 8px; padding: 8px 10px; color: #aeb9c8; font-size: 0.84rem; font-weight: 500; text-decoration: none; }
+      nav a:hover { background: rgba(255,255,255,0.08); color: #fff; }
+      nav a[aria-current="page"] { background: var(--primary); color: #fff; }
+      .sidebar-bottom { display: flex; align-items: center; gap: 10px; margin-top: auto; border-top: 1px solid rgba(255,255,255,0.1); padding-top: 14px; }
+      .avatar { display: grid; width: 31px; height: 31px; flex: 0 0 31px; place-items: center; border-radius: 50%; background: #263648; color: #eaf0f8; font-size: 0.74rem; font-weight: 700; }
+      .account { min-width: 0; flex: 1; margin: 0; color: #eff3f8; font-size: 0.75rem; line-height: 1.35; }
+      .account span { display: block; color: #8492a5; font-size: 0.68rem; }
+      .logout-button { border: 0; border-radius: 7px; padding: 7px; background: transparent; color: #96a4b7; font: inherit; font-size: 0.72rem; cursor: pointer; }
+      .logout-button:hover { background: rgba(255,255,255,0.08); color: #fff; }
+      main { width: min(100%, 1440px); min-width: 0; margin: 0 auto; padding: 28px clamp(20px, 3vw, 40px) 40px; }
+      .page-heading { display: flex; align-items: center; justify-content: space-between; gap: 16px; margin-bottom: 20px; flex-wrap: wrap; }
+      .heading-actions { display: flex; align-items: center; gap: 10px; }
+      h1 { margin: 0; font-size: clamp(1.35rem, 2vw, 1.7rem); letter-spacing: -0.03em; }
+      .subtitle { margin: 4px 0 0; color: #334155; font-size: 0.85rem; }
+      .role-badge { border: 1px solid rgba(255,255,255,0.8); border-radius: 999px; padding: 7px 12px; background: rgba(255,255,255,0.85); color: #475569; font-size: 0.68rem; font-weight: 700; letter-spacing: 0.08em; text-transform: uppercase; }
+      .btn-primary { height: 38px; border: 0; border-radius: 8px; padding: 0 16px; background: var(--primary); color: #fff; font: inherit; font-size: 0.84rem; font-weight: 600; cursor: pointer; }
+      .btn-primary:hover { background: var(--primary-hover); }
+      .tabs { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 16px; }
+      .tab-btn { height: 36px; border: 1px solid #cbd5e1; border-radius: 8px; padding: 0 14px; background: #fff; color: var(--text); font: inherit; font-size: 0.82rem; font-weight: 600; cursor: pointer; }
+      .tab-btn.active { background: var(--primary); border-color: var(--primary); color: #fff; }
+      .panel { border: 1px solid var(--border); border-radius: 12px; background: var(--panel); box-shadow: 0 8px 20px rgba(34,49,72,0.05); overflow: hidden; }
+      .report-header { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 18px 20px; border-bottom: 1px solid var(--border); flex-wrap: wrap; }
+      .report-header h2 { margin: 0; font-size: 1.1rem; }
+      .report-meta { color: var(--muted); font-size: 0.8rem; margin-top: 4px; }
+      .filters { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; padding: 14px 20px; border-bottom: 1px solid var(--border); background: #f8fafc; }
+      .filters select, .filters input { height: 36px; border: 1px solid #cbd5e1; border-radius: 8px; padding: 0 10px; background: #fff; color: var(--text); font: inherit; font-size: 0.84rem; }
+      .table-wrap { overflow-x: auto; }
+      table { width: 100%; border-collapse: collapse; font-size: 0.85rem; }
+      th, td { padding: 11px 16px; text-align: left; border-bottom: 1px solid var(--border); }
+      th { background: #f8fafc; color: #475569; font-size: 0.72rem; font-weight: 700; letter-spacing: 0.06em; text-transform: uppercase; }
+      .num { text-align: right; font-variant-numeric: tabular-nums; }
+      .code-cell { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-weight: 600; color: var(--primary); }
+      .state-box { padding: 28px 18px; text-align: center; color: var(--muted); }
+      @media print {
+        body { display: block; background: #fff; }
+        aside, .tabs, .filters, .heading-actions { display: none !important; }
+        main { padding: 0; max-width: 100%; }
+        .panel { border: 0; box-shadow: none; }
+      }
+      @media (max-width: 900px) { body { grid-template-columns: 1fr; } aside { position: static; height: auto; } }
+    </style>
+  </head>
+  <body>
+    <aside aria-label="Main navigation">
+      <a class="brand" href="/"><span class="brand-mark" aria-hidden="true">H</span><span>Hope, Inc. ERP</span></a>
+      <nav id="sidebar-nav">
+        <a href="/dashboard">Dashboard</a>
+        <a href="/reports" aria-current="page">Reports</a>
+      </nav>
+      <div class="sidebar-bottom">
+        <div class="avatar" id="user-avatar">U</div>
+        <p class="account"><strong id="user-name">Loading...</strong><span id="user-email"></span></p>
+        <button class="logout-button" id="logout-btn" type="button">Log out</button>
+      </div>
+    </aside>
+
+    <main>
+      <div class="page-heading">
+        <div>
+          <h1>Hope, Inc. Reports</h1>
+          <p class="subtitle">Generate operational reports and print or save directly as PDF.</p>
+        </div>
+        <div class="heading-actions">
+          <span class="role-badge" id="user-role">Loading</span>
+          <button class="btn-primary" id="print-btn" type="button">Print / Save as PDF</button>
+        </div>
+      </div>
+
+      <div class="tabs" id="report-tabs"></div>
+
+      <section class="panel">
+        <div class="report-header">
+          <div>
+            <h2 id="report-title">Select a report</h2>
+            <div class="report-meta" id="report-meta"></div>
+          </div>
+        </div>
+        <div class="filters" id="report-filters" style="display:none;"></div>
+        <div class="table-wrap">
+          <table>
+            <thead id="report-thead"></thead>
+            <tbody id="report-tbody">
+              <tr><td class="state-box">Loading report...</td></tr>
+            </tbody>
+          </table>
+        </div>
+      </section>
+    </main>
+
+    <script>
+      let userPermissions = [];
+      let activeReportId = null;
+
+      const REPORTS = [
+        { id: 'products', label: 'Product Master List', permission: 'reports.products', endpoint: '/api/reports/products' },
+        { id: 'active_employees', label: 'Active Employees', permission: 'reports.active_employees', endpoint: '/api/reports/employees/active' },
+        { id: 'all_employees', label: 'All Employees', permission: 'reports.all_employees', endpoint: '/api/reports/employees/all' },
+        { id: 'employee_job_history', label: 'Employee Job History', permission: 'reports.employee_job_history', endpoint: '/api/reports/employees/job-history' },
+        { id: 'top_customers', label: 'Top Customers', permission: 'reports.top_customers', endpoint: '/api/reports/top-customers', topReport: true },
+        { id: 'top_products', label: 'Top Products', permission: 'reports.top_products', endpoint: '/api/reports/top-products', topReport: true },
+        { id: 'top_sales', label: 'Top Sales', permission: 'reports.top_sales', endpoint: '/api/reports/top-sales', topReport: true }
+      ];
+
+      const els = {
+        sidebarNav: document.getElementById('sidebar-nav'),
+        userAvatar: document.getElementById('user-avatar'),
+        userName: document.getElementById('user-name'),
+        userEmail: document.getElementById('user-email'),
+        userRole: document.getElementById('user-role'),
+        logoutBtn: document.getElementById('logout-btn'),
+        printBtn: document.getElementById('print-btn'),
+        tabs: document.getElementById('report-tabs'),
+        title: document.getElementById('report-title'),
+        meta: document.getElementById('report-meta'),
+        filters: document.getElementById('report-filters'),
+        thead: document.getElementById('report-thead'),
+        tbody: document.getElementById('report-tbody')
+      };
+
+      function escapeHtml(text) {
+        return String(text ?? '')
+          .replace(/&/g, '&amp;')
+          .replace(/</g, '&lt;')
+          .replace(/>/g, '&gt;')
+          .replace(/"/g, '&quot;');
+      }
+
+      function formatMoney(value) {
+        return Number(value || 0).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+      }
+
+      async function loadSession() {
+        const res = await fetch('/api/auth/me');
+        if (!res.ok) {
+          window.location.href = '/login';
+          return false;
+        }
+        const { user } = await res.json();
+        userPermissions = Array.isArray(user.permissions) ? user.permissions : [];
+        els.userName.textContent = user.name;
+        els.userEmail.textContent = user.email;
+        els.userRole.textContent = user.role;
+        els.userAvatar.textContent = (user.name || 'U').charAt(0).toUpperCase();
+
+        const modRes = await fetch('/api/dashboard/modules');
+        if (modRes.ok) {
+          const { modules } = await modRes.json();
+          const links = ['<a href="/dashboard">Dashboard</a>'];
+          for (const mod of modules || []) {
+            const current = mod.id === 'reports' ? ' aria-current="page"' : '';
+            links.push(`<a href="${escapeHtml(mod.href)}"${current}>${escapeHtml(mod.label)}</a>`);
+          }
+          els.sidebarNav.innerHTML = links.join('');
+        }
+        return true;
+      }
+
+      function renderTabs() {
+        const allowed = REPORTS.filter((r) => userPermissions.includes(r.permission));
+        if (!allowed.length) {
+          els.tabs.innerHTML = '';
+          els.title.textContent = 'No reports available';
+          els.tbody.innerHTML = '<tr><td class="state-box">You do not have rights to view any reports.</td></tr>';
+          return;
+        }
+        els.tabs.innerHTML = allowed.map((r) => `
+          <button class="tab-btn${r.id === activeReportId ? ' active' : ''}" type="button" data-report-id="${r.id}">${escapeHtml(r.label)}</button>
+        `).join('');
+        if (!activeReportId) {
+          selectReport(allowed[0].id);
+        }
+      }
+
+      async function selectReport(reportId) {
+        activeReportId = reportId;
+        for (const btn of els.tabs.querySelectorAll('.tab-btn')) {
+          btn.classList.toggle('active', btn.getAttribute('data-report-id') === reportId);
+        }
+        els.filters.style.display = 'none';
+        els.filters.innerHTML = '';
+        if (reportId === 'employee_job_history') {
+          els.filters.style.display = 'flex';
+          els.filters.innerHTML = `
+            <label for="filter-empno" style="font-size:0.82rem;font-weight:600;">Employee No.:</label>
+            <input id="filter-empno" type="text" placeholder="All employees (e.g. 00005)" />
+            <button class="btn-primary" id="run-filter-btn" type="button" style="height:36px;">Apply</button>
+          `;
+          document.getElementById('run-filter-btn').addEventListener('click', () => loadReportData(reportId));
+        } else if (['top_customers', 'top_products', 'top_sales'].includes(reportId)) {
+          els.filters.style.display = 'flex';
+          els.filters.innerHTML = `
+            <label for="filter-start" style="font-size:0.82rem;font-weight:600;">From:</label>
+            <input id="filter-start" type="date" />
+            <label for="filter-end" style="font-size:0.82rem;font-weight:600;">To:</label>
+            <input id="filter-end" type="date" />
+            <label for="filter-topn" style="font-size:0.82rem;font-weight:600;">Top N:</label>
+            <input id="filter-topn" type="number" min="1" max="100" value="10" style="width:80px;" />
+            <button class="btn-primary" id="run-filter-btn" type="button" style="height:36px;">Run</button>
+          `;
+          document.getElementById('run-filter-btn').addEventListener('click', () => loadReportData(reportId));
+        }
+        await loadReportData(reportId);
+      }
+
+      async function loadReportData(reportId) {
+        const report = REPORTS.find((r) => r.id === reportId);
+        if (!report) return;
+        const params = new URLSearchParams();
+        if (reportId === 'employee_job_history') {
+          const empnoEl = document.getElementById('filter-empno');
+          if (empnoEl && empnoEl.value.trim()) params.set('empno', empnoEl.value.trim());
+        } else if (report.topReport) {
+          const startEl = document.getElementById('filter-start');
+          const endEl = document.getElementById('filter-end');
+          const topEl = document.getElementById('filter-topn');
+          if (startEl && startEl.value) params.set('startDate', startEl.value);
+          if (endEl && endEl.value) params.set('endDate', endEl.value);
+          if (topEl && topEl.value) params.set('topN', topEl.value);
+        }
+        const query = params.toString();
+        const url = query ? `${report.endpoint}?${query}` : report.endpoint;
+        const res = await fetch(url);
+        if (!res.ok) {
+          els.tbody.innerHTML = '<tr><td class="state-box">Unable to load report.</td></tr>';
+          return;
+        }
+        const data = await res.json();
+        els.title.textContent = data.title;
+        els.meta.textContent = `Hope, Inc. ERP — Generated ${new Date(data.generatedAt).toLocaleString()} (${(data.rows || []).length} rows)`;
+        renderReportTable(reportId, data.rows || []);
+      }
+
+      function renderReportTable(reportId, rows) {
+        if (reportId === 'products') {
+          els.thead.innerHTML = '<tr><th>Code</th><th>Description</th><th>Unit</th><th class="num">Current Price</th><th>Status</th></tr>';
+          els.tbody.innerHTML = rows.length ? rows.map((r) => `
+            <tr>
+              <td class="code-cell">${escapeHtml(r.prodcode)}</td>
+              <td>${escapeHtml(r.description)}</td>
+              <td>${escapeHtml(r.unit)}</td>
+              <td class="num">${r.currentPrice !== null && r.currentPrice !== undefined ? formatMoney(r.currentPrice) : '—'}</td>
+              <td>${escapeHtml(r.status)}</td>
+            </tr>
+          `).join('') : '<tr><td colspan="5" class="state-box">No products found.</td></tr>';
+          return;
+        }
+        if (reportId === 'active_employees' || reportId === 'all_employees') {
+          els.thead.innerHTML = '<tr><th>Emp No.</th><th>Name</th><th>Gender</th><th>Hire Date</th><th>Sep Date</th><th>Status</th></tr>';
+          els.tbody.innerHTML = rows.length ? rows.map((r) => `
+            <tr>
+              <td class="code-cell">${escapeHtml(r.empno)}</td>
+              <td>${escapeHtml([r.firstname, r.lastname].filter(Boolean).join(' '))}</td>
+              <td>${escapeHtml(r.gender)}</td>
+              <td>${escapeHtml(r.hiredate || '—')}</td>
+              <td>${escapeHtml(r.sepdate || '—')}</td>
+              <td>${escapeHtml(r.status)}</td>
+            </tr>
+          `).join('') : '<tr><td colspan="6" class="state-box">No employees found.</td></tr>';
+          return;
+        }
+        if (reportId === 'employee_job_history') {
+          els.thead.innerHTML = '<tr><th>Emp No.</th><th>Employee</th><th>Eff. Date</th><th>Job</th><th>Department</th><th class="num">Salary</th></tr>';
+          els.tbody.innerHTML = rows.length ? rows.map((r) => `
+            <tr>
+              <td class="code-cell">${escapeHtml(r.empno)}</td>
+              <td>${escapeHtml(r.empname)}</td>
+              <td>${escapeHtml(r.effdate)}</td>
+              <td>${escapeHtml(r.jobcode)} — ${escapeHtml(r.jobdesc)}</td>
+              <td>${escapeHtml(r.deptcode)} — ${escapeHtml(r.deptname)}</td>
+              <td class="num">${formatMoney(r.salary)}</td>
+            </tr>
+          `).join('') : '<tr><td colspan="6" class="state-box">No job history entries found.</td></tr>';
+          return;
+        }
+        if (reportId === 'top_customers') {
+          els.thead.innerHTML = '<tr><th>Rank</th><th>Customer No.</th><th>Customer Name</th><th class="num">Transactions</th><th class="num">Total Sales</th></tr>';
+          els.tbody.innerHTML = rows.length ? rows.map((r, i) => `
+            <tr>
+              <td>#${i + 1}</td>
+              <td class="code-cell">${escapeHtml(r.custno)}</td>
+              <td>${escapeHtml(r.custname)}</td>
+              <td class="num">${escapeHtml(r.transactionCount)}</td>
+              <td class="num">${formatMoney(r.totalSales)}</td>
+            </tr>
+          `).join('') : '<tr><td colspan="5" class="state-box">No customer sales found in this range.</td></tr>';
+          return;
+        }
+        if (reportId === 'top_products') {
+          els.thead.innerHTML = '<tr><th>Rank</th><th>Product Code</th><th>Description</th><th>Unit</th><th class="num">Qty Sold</th><th class="num">Total Revenue</th></tr>';
+          els.tbody.innerHTML = rows.length ? rows.map((r, i) => `
+            <tr>
+              <td>#${i + 1}</td>
+              <td class="code-cell">${escapeHtml(r.prodcode)}</td>
+              <td>${escapeHtml(r.description)}</td>
+              <td>${escapeHtml(r.unit)}</td>
+              <td class="num">${escapeHtml(r.totalQuantity)}</td>
+              <td class="num">${formatMoney(r.totalRevenue)}</td>
+            </tr>
+          `).join('') : '<tr><td colspan="6" class="state-box">No product sales found in this range.</td></tr>';
+          return;
+        }
+        if (reportId === 'top_sales') {
+          els.thead.innerHTML = '<tr><th>Rank</th><th>Trans No.</th><th>Sales Date</th><th>Customer</th><th>Salesperson</th><th class="num">Total Amount</th></tr>';
+          els.tbody.innerHTML = rows.length ? rows.map((r, i) => `
+            <tr>
+              <td>#${i + 1}</td>
+              <td class="code-cell">${escapeHtml(r.transno)}</td>
+              <td>${escapeHtml(r.salesdate)}</td>
+              <td>${escapeHtml(r.custno)} — ${escapeHtml(r.custname)}</td>
+              <td>${escapeHtml(r.empno)} — ${escapeHtml(r.empname)}</td>
+              <td class="num">${formatMoney(r.saleTotal)}</td>
+            </tr>
+          `).join('') : '<tr><td colspan="6" class="state-box">No sales transactions found in this range.</td></tr>';
+        }
+      }
+
+      els.tabs.addEventListener('click', (event) => {
+        const btn = event.target.closest('[data-report-id]');
+        if (btn) selectReport(btn.getAttribute('data-report-id'));
+      });
+
+      els.printBtn.addEventListener('click', () => window.print());
+      els.logoutBtn.addEventListener('click', async () => {
+        await fetch('/api/auth/logout', { method: 'POST' });
+        window.location.href = '/login';
+      });
+
+      (async () => {
+        if (await loadSession()) {
+          renderTabs();
+        }
+      })();
+    </script>
+  </body>
+</html>
