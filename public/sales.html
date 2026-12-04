@@ -1,0 +1,646 @@
+<!DOCTYPE html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Sales | Hope, Inc. ERP</title>
+    <style>
+      :root {
+        color-scheme: light;
+        --bg: #b7c3d2;
+        --sidebar: #0e1d2c;
+        --panel: #ffffff;
+        --primary: #3158e8;
+        --primary-hover: #2446c8;
+        --text: #17263f;
+        --muted: #64748b;
+        --border: #e2e8f0;
+        --danger: #b42318;
+        --success: #166534;
+      }
+      * { box-sizing: border-box; }
+      body {
+        display: grid;
+        grid-template-columns: 248px minmax(0, 1fr);
+        min-height: 100vh;
+        margin: 0;
+        background: var(--bg);
+        color: var(--text);
+        font-family: Inter, ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+      }
+      aside {
+        display: flex;
+        position: sticky;
+        top: 0;
+        height: 100vh;
+        flex-direction: column;
+        gap: 24px;
+        padding: 25px 19px 18px;
+        background: var(--sidebar);
+        color: #e8eef8;
+      }
+      .brand { display: flex; align-items: center; gap: 10px; color: #f2f6fc; font-size: 0.9rem; font-weight: 600; text-decoration: none; }
+      .brand-mark { display: grid; width: 31px; height: 31px; place-items: center; border-radius: 8px; background: #16bfd0; color: white; font-size: 1.05rem; font-weight: 800; }
+      nav { display: grid; gap: 5px; }
+      nav a { display: flex; min-height: 40px; align-items: center; gap: 10px; border-radius: 8px; padding: 8px 10px; color: #aeb9c8; font-size: 0.84rem; font-weight: 500; text-decoration: none; }
+      nav a:hover { background: rgba(255,255,255,0.08); color: #fff; }
+      nav a[aria-current="page"] { background: var(--primary); color: #fff; }
+      .sidebar-bottom { display: flex; align-items: center; gap: 10px; margin-top: auto; border-top: 1px solid rgba(255,255,255,0.1); padding-top: 14px; }
+      .avatar { display: grid; width: 31px; height: 31px; flex: 0 0 31px; place-items: center; border-radius: 50%; background: #263648; color: #eaf0f8; font-size: 0.74rem; font-weight: 700; }
+      .account { min-width: 0; flex: 1; margin: 0; color: #eff3f8; font-size: 0.75rem; line-height: 1.35; }
+      .account span { display: block; color: #8492a5; font-size: 0.68rem; }
+      .logout-button { border: 0; border-radius: 7px; padding: 7px; background: transparent; color: #96a4b7; font: inherit; font-size: 0.72rem; cursor: pointer; }
+      .logout-button:hover { background: rgba(255,255,255,0.08); color: #fff; }
+      main { width: min(100%, 1440px); min-width: 0; margin: 0 auto; padding: 28px clamp(20px, 3vw, 40px) 40px; }
+      .page-heading { display: flex; align-items: center; justify-content: space-between; gap: 16px; margin-bottom: 22px; flex-wrap: wrap; }
+      .heading-actions { display: flex; align-items: center; gap: 10px; }
+      h1 { margin: 0; font-size: clamp(1.35rem, 2vw, 1.7rem); letter-spacing: -0.03em; }
+      .subtitle { margin: 4px 0 0; color: #334155; font-size: 0.85rem; }
+      .role-badge { border: 1px solid rgba(255,255,255,0.8); border-radius: 999px; padding: 7px 12px; background: rgba(255,255,255,0.85); color: #475569; font-size: 0.68rem; font-weight: 700; letter-spacing: 0.08em; text-transform: uppercase; }
+      .btn-primary { height: 38px; border: 0; border-radius: 8px; padding: 0 16px; background: var(--primary); color: #fff; font: inherit; font-size: 0.84rem; font-weight: 600; cursor: pointer; }
+      .btn-primary:hover { background: var(--primary-hover); }
+      .btn-secondary { height: 34px; border: 1px solid #cbd5e1; border-radius: 8px; padding: 0 12px; background: #fff; color: var(--text); font: inherit; font-size: 0.8rem; font-weight: 600; cursor: pointer; }
+      .btn-secondary:hover { background: #eff6ff; border-color: #93c5fd; color: var(--primary); }
+      .btn-danger { height: 34px; border: 1px solid #fecaca; border-radius: 8px; padding: 0 10px; background: #fef2f2; color: var(--danger); font: inherit; font-size: 0.78rem; font-weight: 600; cursor: pointer; }
+      .btn-danger:hover { background: #fee2e2; }
+      .panel { border: 1px solid var(--border); border-radius: 12px; background: var(--panel); box-shadow: 0 8px 20px rgba(34,49,72,0.05); overflow: hidden; margin-bottom: 20px; }
+      .form-panel { display: none; padding: 20px 22px; }
+      .form-panel.open { display: block; }
+      .form-header { display: flex; align-items: center; justify-content: space-between; margin-bottom: 16px; gap: 12px; }
+      .form-header h2 { margin: 0; font-size: 1.05rem; }
+      .form-grid { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 14px; }
+      .field { display: flex; flex-direction: column; gap: 6px; }
+      .field label { font-size: 0.78rem; font-weight: 600; color: #334155; }
+      .field input, .field select { height: 38px; border: 1px solid #cbd5e1; border-radius: 8px; padding: 0 12px; background: #fff; color: var(--text); font: inherit; font-size: 0.86rem; }
+      .field input:read-only { background: #f1f5f9; color: #475569; }
+      .form-actions { display: flex; justify-content: flex-end; gap: 10px; margin-top: 16px; }
+      .toolbar { display: flex; flex-wrap: wrap; gap: 12px; align-items: center; padding: 16px 18px; border-bottom: 1px solid var(--border); background: #f8fafc; }
+      .toolbar input, .toolbar select { height: 38px; border: 1px solid #cbd5e1; border-radius: 8px; padding: 0 12px; background: #fff; color: var(--text); font: inherit; font-size: 0.85rem; }
+      .toolbar input { flex: 1 1 260px; }
+      .table-wrap { overflow-x: auto; }
+      table { width: 100%; border-collapse: collapse; font-size: 0.86rem; }
+      th, td { padding: 12px 16px; text-align: left; border-bottom: 1px solid var(--border); }
+      th { background: #f8fafc; color: #475569; font-size: 0.72rem; font-weight: 700; letter-spacing: 0.06em; text-transform: uppercase; }
+      tbody tr:hover { background: #f8fafc; }
+      .code-cell { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-weight: 600; color: var(--primary); white-space: nowrap; }
+      .num { text-align: right; font-variant-numeric: tabular-nums; }
+      .pill { display: inline-block; border-radius: 999px; padding: 3px 10px; font-size: 0.72rem; font-weight: 700; }
+      .pill-active { background: #dcfce7; color: #166534; }
+      .pill-deleted { background: #fee2e2; color: #991b1b; }
+      .state-box { padding: 28px 18px; text-align: center; color: var(--muted); font-size: 0.88rem; }
+      .status-banner { display: none; margin: 14px 18px; border-radius: 8px; padding: 10px 14px; font-size: 0.84rem; }
+      .status-banner.visible { display: block; }
+      .status-banner.error { border: 1px solid #fecaca; background: #fef2f2; color: var(--danger); }
+      .status-banner.success { border: 1px solid #bbf7d0; background: #f0fdf4; color: var(--success); }
+      .detail-summary { display: flex; flex-wrap: wrap; gap: 18px; padding: 14px 18px; background: #f8fafc; border-bottom: 1px solid var(--border); font-size: 0.85rem; }
+      .detail-total { margin-left: auto; font-weight: 700; color: var(--primary); }
+      .action-group { display: flex; gap: 8px; flex-wrap: wrap; }
+      @media (max-width: 900px) { body { grid-template-columns: 1fr; } aside { position: static; height: auto; } .form-grid { grid-template-columns: 1fr; } }
+    </style>
+  </head>
+  <body>
+    <aside aria-label="Main navigation">
+      <a class="brand" href="/"><span class="brand-mark" aria-hidden="true">H</span><span>Hope, Inc. ERP</span></a>
+      <nav id="sidebar-nav">
+        <a href="/dashboard">Dashboard</a>
+        <a href="/sales" aria-current="page">Sales</a>
+      </nav>
+      <div class="sidebar-bottom">
+        <div class="avatar" id="user-avatar">U</div>
+        <p class="account"><strong id="user-name">Loading...</strong><span id="user-email"></span></p>
+        <button class="logout-button" id="logout-btn" type="button">Log out</button>
+      </div>
+    </aside>
+
+    <main>
+      <div class="page-heading">
+        <div>
+          <h1>Sales Transactions</h1>
+          <p class="subtitle">Manage sales headers and transaction line items with automatic price lookup.</p>
+        </div>
+        <div class="heading-actions">
+          <span class="role-badge" id="user-role">Loading</span>
+          <button class="btn-primary" id="new-sale-btn" type="button" style="display:none;">New Sale</button>
+        </div>
+      </div>
+
+      <section class="panel form-panel" id="sale-form-panel">
+        <div class="form-header">
+          <h2>New Sale Header</h2>
+          <button class="btn-secondary" id="close-sale-form-btn" type="button">Close</button>
+        </div>
+        <form id="sale-form">
+          <div class="form-grid">
+            <div class="field">
+              <label for="sale-transno">Transaction No.</label>
+              <input id="sale-transno" type="text" readonly />
+            </div>
+            <div class="field">
+              <label for="sale-date">Sales Date</label>
+              <input id="sale-date" type="date" required />
+            </div>
+            <div class="field">
+              <label for="sale-customer">Customer</label>
+              <select id="sale-customer" required></select>
+            </div>
+            <div class="field">
+              <label for="sale-employee">Salesperson</label>
+              <select id="sale-employee" required></select>
+            </div>
+          </div>
+          <div class="form-actions">
+            <button class="btn-secondary" id="cancel-sale-btn" type="button">Cancel</button>
+            <button class="btn-primary" type="submit">Save Sale</button>
+          </div>
+        </form>
+      </section>
+
+      <section class="panel">
+        <div class="toolbar">
+          <input id="search-input" type="search" placeholder="Search by trans no, customer, salesperson, or date..." />
+          <select id="status-filter">
+            <option value="Active">Active</option>
+            <option value="Deleted">Deleted</option>
+            <option value="All">All Statuses</option>
+          </select>
+        </div>
+        <div class="status-banner" id="status-banner"></div>
+        <div class="table-wrap">
+          <table>
+            <thead>
+              <tr>
+                <th>Trans No.</th>
+                <th>Sales Date</th>
+                <th>Customer</th>
+                <th>Salesperson</th>
+                <th>Status</th>
+                <th>Actions</th>
+              </tr>
+            </thead>
+            <tbody id="sales-tbody">
+              <tr><td colspan="6" class="state-box">Loading sales...</td></tr>
+            </tbody>
+          </table>
+        </div>
+      </section>
+
+      <section class="panel form-panel" id="details-panel">
+        <div class="form-header">
+          <h2 id="details-heading">Sale Details</h2>
+          <button class="btn-secondary" id="close-details-btn" type="button">Close</button>
+        </div>
+        <div class="detail-summary" id="detail-summary"></div>
+        <form id="detail-form" style="padding: 16px 0; display:none;">
+          <div class="form-grid">
+            <div class="field">
+              <label for="detail-product">Product</label>
+              <select id="detail-product" required></select>
+            </div>
+            <div class="field">
+              <label for="detail-unitprice">Unit Price (As of Sales Date)</label>
+              <input id="detail-unitprice" type="text" readonly placeholder="Auto-filled" />
+            </div>
+            <div class="field">
+              <label for="detail-quantity">Quantity</label>
+              <input id="detail-quantity" type="number" step="0.01" min="0.01" required />
+            </div>
+            <div class="field" style="justify-content: flex-end;">
+              <button class="btn-primary" id="detail-submit-btn" type="submit">Add Line Item</button>
+            </div>
+          </div>
+        </form>
+        <div class="table-wrap">
+          <table>
+            <thead>
+              <tr>
+                <th>Product</th>
+                <th>Description</th>
+                <th class="num">Unit Price</th>
+                <th class="num">Qty</th>
+                <th class="num">Line Amount</th>
+                <th>Actions</th>
+              </tr>
+            </thead>
+            <tbody id="details-tbody">
+              <tr><td colspan="6" class="state-box">Select a transaction to view line items.</td></tr>
+            </tbody>
+          </table>
+        </div>
+
+        <div class="form-header" style="margin-top: 24px;">
+          <h2>Payments</h2>
+          <span id="payment-summary" style="font-size: 0.86rem; font-weight: 600;"></span>
+        </div>
+        <form id="payment-form" style="padding: 8px 0 16px; display:none;">
+          <div class="form-grid">
+            <div class="field">
+              <label for="payment-date">Payment Date</label>
+              <input id="payment-date" type="date" required />
+            </div>
+            <div class="field">
+              <label for="payment-amount">Amount</label>
+              <input id="payment-amount" type="number" step="0.01" min="0.01" required />
+            </div>
+            <div class="field" style="justify-content: flex-end;">
+              <button class="btn-primary" type="submit">Record Payment</button>
+            </div>
+          </div>
+        </form>
+        <div class="table-wrap">
+          <table>
+            <thead>
+              <tr>
+                <th>OR No.</th>
+                <th>Payment Date</th>
+                <th class="num">Amount</th>
+              </tr>
+            </thead>
+            <tbody id="payments-tbody">
+              <tr><td colspan="3" class="state-box">No payments recorded yet.</td></tr>
+            </tbody>
+          </table>
+        </div>
+      </section>
+    </main>
+
+    <script>
+      let currentUser = null;
+      let userPermissions = [];
+      let selectedSale = null;
+      let editingProdCode = null;
+
+      const els = {
+        sidebarNav: document.getElementById('sidebar-nav'),
+        userAvatar: document.getElementById('user-avatar'),
+        userName: document.getElementById('user-name'),
+        userEmail: document.getElementById('user-email'),
+        userRole: document.getElementById('user-role'),
+        logoutBtn: document.getElementById('logout-btn'),
+        newSaleBtn: document.getElementById('new-sale-btn'),
+        saleFormPanel: document.getElementById('sale-form-panel'),
+        closeSaleFormBtn: document.getElementById('close-sale-form-btn'),
+        cancelSaleBtn: document.getElementById('cancel-sale-btn'),
+        saleForm: document.getElementById('sale-form'),
+        saleTransno: document.getElementById('sale-transno'),
+        saleDate: document.getElementById('sale-date'),
+        saleCustomer: document.getElementById('sale-customer'),
+        saleEmployee: document.getElementById('sale-employee'),
+        searchInput: document.getElementById('search-input'),
+        statusFilter: document.getElementById('status-filter'),
+        statusBanner: document.getElementById('status-banner'),
+        salesTbody: document.getElementById('sales-tbody'),
+        detailsPanel: document.getElementById('details-panel'),
+        detailsHeading: document.getElementById('details-heading'),
+        closeDetailsBtn: document.getElementById('close-details-btn'),
+        detailSummary: document.getElementById('detail-summary'),
+        detailForm: document.getElementById('detail-form'),
+        detailProduct: document.getElementById('detail-product'),
+        detailUnitprice: document.getElementById('detail-unitprice'),
+        detailQuantity: document.getElementById('detail-quantity'),
+        detailSubmitBtn: document.getElementById('detail-submit-btn'),
+        detailsTbody: document.getElementById('details-tbody'),
+        paymentSummary: document.getElementById('payment-summary'),
+        paymentForm: document.getElementById('payment-form'),
+        paymentDate: document.getElementById('payment-date'),
+        paymentAmount: document.getElementById('payment-amount'),
+        paymentsTbody: document.getElementById('payments-tbody')
+      };
+
+      function showBanner(message, type) {
+        els.statusBanner.textContent = message;
+        els.statusBanner.className = `status-banner visible ${type}`;
+      }
+
+      function clearBanner() {
+        els.statusBanner.textContent = '';
+        els.statusBanner.className = 'status-banner';
+      }
+
+      function formatMoney(value) {
+        return Number(value || 0).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+      }
+
+      function escapeHtml(text) {
+        return String(text ?? '')
+          .replace(/&/g, '&amp;')
+          .replace(/</g, '&lt;')
+          .replace(/>/g, '&gt;')
+          .replace(/"/g, '&quot;');
+      }
+
+      async function loadSession() {
+        const res = await fetch('/api/auth/me');
+        if (!res.ok) {
+          window.location.href = '/login';
+          return false;
+        }
+        const data = await res.json();
+        currentUser = data.user;
+        userPermissions = Array.isArray(currentUser.permissions) ? currentUser.permissions : [];
+        els.userName.textContent = currentUser.name;
+        els.userEmail.textContent = currentUser.email;
+        els.userRole.textContent = currentUser.role;
+        els.userAvatar.textContent = (currentUser.name || 'U').charAt(0).toUpperCase();
+        if (userPermissions.includes('sales.create')) {
+          els.newSaleBtn.style.display = 'inline-block';
+        }
+        const modRes = await fetch('/api/dashboard/modules');
+        if (modRes.ok) {
+          const modData = await modRes.json();
+          const links = ['<a href="/dashboard">Dashboard</a>'];
+          for (const mod of modData.modules || []) {
+            const current = mod.id === 'sales' ? ' aria-current="page"' : '';
+            links.push(`<a href="${escapeHtml(mod.href)}"${current}>${escapeHtml(mod.label)}</a>`);
+          }
+          els.sidebarNav.innerHTML = links.join('');
+        }
+        return true;
+      }
+
+      async function loadDropdowns() {
+        const [custRes, empRes, prodRes] = await Promise.all([
+          fetch('/api/customers?status=Active'),
+          fetch('/api/employees?status=Active'),
+          fetch('/api/products?status=Active')
+        ]);
+        if (custRes.ok) {
+          const { customers } = await custRes.json();
+          els.saleCustomer.innerHTML = '<option value="">Select customer...</option>' +
+            (customers || []).map((c) => `<option value="${escapeHtml(c.custno)}">${escapeHtml(c.custno)} - ${escapeHtml(c.custname)}</option>`).join('');
+        }
+        if (empRes.ok) {
+          const { employees } = await empRes.json();
+          els.saleEmployee.innerHTML = '<option value="">Select salesperson...</option>' +
+            (employees || []).map((e) => `<option value="${escapeHtml(e.empno)}">${escapeHtml(e.empno)} - ${escapeHtml(e.firstname)} ${escapeHtml(e.lastname)}</option>`).join('');
+        }
+        if (prodRes.ok) {
+          const { products } = await prodRes.json();
+          els.detailProduct.innerHTML = '<option value="">Select product...</option>' +
+            (products || []).map((p) => `<option value="${escapeHtml(p.prodcode)}">${escapeHtml(p.prodcode)} - ${escapeHtml(p.description)}</option>`).join('');
+        }
+      }
+
+      async function openNewSaleForm() {
+        clearBanner();
+        const res = await fetch('/api/sales/next-number');
+        if (res.ok) {
+          const data = await res.json();
+          els.saleTransno.value = data.transno;
+        }
+        els.saleDate.value = new Date().toISOString().slice(0, 10);
+        els.saleCustomer.value = '';
+        els.saleEmployee.value = '';
+        els.saleFormPanel.classList.add('open');
+      }
+
+      async function loadSales() {
+        const params = new URLSearchParams();
+        if (els.searchInput.value.trim()) params.set('search', els.searchInput.value.trim());
+        if (els.statusFilter.value) params.set('status', els.statusFilter.value);
+        const res = await fetch(`/api/sales?${params.toString()}`);
+        if (!res.ok) {
+          els.salesTbody.innerHTML = '<tr><td colspan="6" class="state-box">Unable to load sales.</td></tr>';
+          return;
+        }
+        const { sales } = await res.json();
+        if (!sales || sales.length === 0) {
+          els.salesTbody.innerHTML = '<tr><td colspan="6" class="state-box">No sales transactions found.</td></tr>';
+          return;
+        }
+        els.salesTbody.innerHTML = sales.map((s) => `
+          <tr>
+            <td class="code-cell">${escapeHtml(s.transno)}</td>
+            <td>${escapeHtml(s.salesdate)}</td>
+            <td>${escapeHtml(s.custno)} — ${escapeHtml(s.custname)}</td>
+            <td>${escapeHtml(s.empno)} — ${escapeHtml(s.empname)}</td>
+            <td><span class="pill ${s.status === 'Active' ? 'pill-active' : 'pill-deleted'}">${escapeHtml(s.status)}</span></td>
+            <td>
+              <button class="btn-secondary" type="button" data-view-details="${escapeHtml(s.transno)}">Line Items</button>
+            </td>
+          </tr>
+        `).join('');
+      }
+
+      function resetDetailForm() {
+        editingProdCode = null;
+        els.detailProduct.disabled = false;
+        els.detailProduct.value = '';
+        els.detailUnitprice.value = '';
+        els.detailQuantity.value = '';
+        els.detailSubmitBtn.textContent = 'Add Line Item';
+      }
+
+      async function lookupPrice() {
+        const prodcode = els.detailProduct.value;
+        if (!prodcode || !selectedSale) {
+          els.detailUnitprice.value = '';
+          return;
+        }
+        const res = await fetch(`/api/products/${encodeURIComponent(prodcode)}/price-as-of?date=${encodeURIComponent(selectedSale.salesdate)}`);
+        if (res.ok) {
+          const { price } = await res.json();
+          els.detailUnitprice.value = `${formatMoney(price.unitprice)} (eff. ${price.effdate})`;
+        } else {
+          els.detailUnitprice.value = 'No price on file';
+        }
+      }
+
+      async function openSaleDetails(transno) {
+        clearBanner();
+        const res = await fetch(`/api/sales/${encodeURIComponent(transno)}/details`);
+        if (!res.ok) {
+          const err = await res.json().catch(() => ({}));
+          showBanner(err.message || 'Unable to load sale details.', 'error');
+          return;
+        }
+        const data = await res.json();
+        selectedSale = data.sale;
+        resetDetailForm();
+        els.detailsHeading.textContent = `Sale Details — ${selectedSale.transno}`;
+        els.detailSummary.innerHTML = `
+          <span><strong>Date:</strong> ${escapeHtml(selectedSale.salesdate)}</span>
+          <span><strong>Customer:</strong> ${escapeHtml(selectedSale.custno)} — ${escapeHtml(selectedSale.custname)}</span>
+          <span><strong>Salesperson:</strong> ${escapeHtml(selectedSale.empno)} — ${escapeHtml(selectedSale.empname)}</span>
+          <span class="detail-total">Total: ${formatMoney(data.saleTotal)}</span>
+        `;
+        const canAdd = userPermissions.includes('sales_details.create') && selectedSale.status === 'Active';
+        els.detailForm.style.display = canAdd ? 'block' : 'none';
+        renderDetailsTable(data.details || []);
+        await loadPayments(selectedSale.transno);
+        els.detailsPanel.classList.add('open');
+      }
+
+      async function loadPayments(transno) {
+        const res = await fetch(`/api/sales/${encodeURIComponent(transno)}/payments`);
+        if (!res.ok) {
+          els.paymentsTbody.innerHTML = '<tr><td colspan="3" class="state-box">Unable to load payments.</td></tr>';
+          return;
+        }
+        const data = await res.json();
+        els.paymentSummary.textContent = `Paid: ${formatMoney(data.totalPaid)} | Balance: ${formatMoney(data.balance)}`;
+        const canPay = userPermissions.includes('sales.edit') && selectedSale && selectedSale.status === 'Active';
+        els.paymentForm.style.display = canPay ? 'block' : 'none';
+        els.paymentDate.value = new Date().toISOString().slice(0, 10);
+        els.paymentAmount.value = data.balance > 0 ? data.balance.toFixed(2) : '';
+        if (!data.payments || !data.payments.length) {
+          els.paymentsTbody.innerHTML = '<tr><td colspan="3" class="state-box">No payments recorded yet.</td></tr>';
+          return;
+        }
+        els.paymentsTbody.innerHTML = data.payments.map((p) => `
+          <tr>
+            <td class="code-cell">${escapeHtml(p.orno)}</td>
+            <td>${escapeHtml(p.paydate)}</td>
+            <td class="num">${formatMoney(p.amount)}</td>
+          </tr>
+        `).join('');
+      }
+
+      function renderDetailsTable(details) {
+        if (!details.length) {
+          els.detailsTbody.innerHTML = '<tr><td colspan="6" class="state-box">No line items recorded yet.</td></tr>';
+          return;
+        }
+        const canEdit = userPermissions.includes('sales_details.edit') && selectedSale.status === 'Active';
+        const canDelete = userPermissions.includes('sales_details.delete') && selectedSale.status === 'Active';
+        els.detailsTbody.innerHTML = details.map((d) => `
+          <tr>
+            <td class="code-cell">${escapeHtml(d.prodcode)}</td>
+            <td>${escapeHtml(d.description)}</td>
+            <td class="num">${formatMoney(d.unitprice)}</td>
+            <td class="num">${escapeHtml(d.quantity)}</td>
+            <td class="num">${formatMoney(d.lineAmount)}</td>
+            <td>
+              <div class="action-group">
+                ${canEdit ? `<button class="btn-secondary" type="button" data-edit-detail="${escapeHtml(d.prodcode)}" data-qty="${escapeHtml(d.quantity)}">Edit</button>` : ''}
+                ${canDelete ? `<button class="btn-danger" type="button" data-delete-detail="${escapeHtml(d.prodcode)}">Delete</button>` : ''}
+              </div>
+            </td>
+          </tr>
+        `).join('');
+      }
+
+      els.newSaleBtn.addEventListener('click', openNewSaleForm);
+      els.closeSaleFormBtn.addEventListener('click', () => els.saleFormPanel.classList.remove('open'));
+      els.cancelSaleBtn.addEventListener('click', () => els.saleFormPanel.classList.remove('open'));
+      els.closeDetailsBtn.addEventListener('click', () => els.detailsPanel.classList.remove('open'));
+      els.searchInput.addEventListener('input', loadSales);
+      els.statusFilter.addEventListener('change', loadSales);
+      els.detailProduct.addEventListener('change', lookupPrice);
+
+      els.salesTbody.addEventListener('click', (event) => {
+        const btn = event.target.closest('[data-view-details]');
+        if (btn) {
+          openSaleDetails(btn.getAttribute('data-view-details'));
+        }
+      });
+
+      els.detailsTbody.addEventListener('click', async (event) => {
+        const editBtn = event.target.closest('[data-edit-detail]');
+        if (editBtn && selectedSale) {
+          editingProdCode = editBtn.getAttribute('data-edit-detail');
+          els.detailProduct.value = editingProdCode;
+          els.detailProduct.disabled = true;
+          els.detailQuantity.value = editBtn.getAttribute('data-qty');
+          els.detailSubmitBtn.textContent = 'Update Quantity';
+          els.detailForm.style.display = 'block';
+          await lookupPrice();
+          return;
+        }
+        const delBtn = event.target.closest('[data-delete-detail]');
+        if (delBtn && selectedSale) {
+          const prodcode = delBtn.getAttribute('data-delete-detail');
+          const res = await fetch(`/api/sales/${encodeURIComponent(selectedSale.transno)}/details/${encodeURIComponent(prodcode)}`, {
+            method: 'DELETE'
+          });
+          const data = await res.json();
+          if (!res.ok) {
+            showBanner(data.message || 'Unable to delete line item.', 'error');
+            return;
+          }
+          showBanner(`Removed ${prodcode} from ${selectedSale.transno}.`, 'success');
+          await openSaleDetails(selectedSale.transno);
+        }
+      });
+
+      els.saleForm.addEventListener('submit', async (event) => {
+        event.preventDefault();
+        clearBanner();
+        const res = await fetch('/api/sales', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            salesdate: els.saleDate.value,
+            custno: els.saleCustomer.value,
+            empno: els.saleEmployee.value
+          })
+        });
+        const data = await res.json();
+        if (!res.ok) {
+          showBanner(data.message || 'Unable to create sale.', 'error');
+          return;
+        }
+        els.saleFormPanel.classList.remove('open');
+        showBanner(`Sale ${data.sale.transno} created successfully.`, 'success');
+        await loadSales();
+        await openSaleDetails(data.sale.transno);
+      });
+
+      els.detailForm.addEventListener('submit', async (event) => {
+        event.preventDefault();
+        if (!selectedSale) return;
+        clearBanner();
+        const prodcode = editingProdCode || els.detailProduct.value;
+        const quantity = Number(els.detailQuantity.value);
+        const url = editingProdCode
+          ? `/api/sales/${encodeURIComponent(selectedSale.transno)}/details/${encodeURIComponent(prodcode)}`
+          : `/api/sales/${encodeURIComponent(selectedSale.transno)}/details`;
+        const method = editingProdCode ? 'PATCH' : 'POST';
+        const res = await fetch(url, {
+          method,
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify(editingProdCode ? { quantity } : { prodcode, quantity })
+        });
+        const data = await res.json();
+        if (!res.ok) {
+          showBanner(data.message || 'Unable to save line item.', 'error');
+          return;
+        }
+        showBanner(data.message || 'Line item saved.', 'success');
+        await openSaleDetails(selectedSale.transno);
+      });
+
+      els.paymentForm.addEventListener('submit', async (event) => {
+        event.preventDefault();
+        if (!selectedSale) return;
+        clearBanner();
+        const res = await fetch(`/api/sales/${encodeURIComponent(selectedSale.transno)}/payments`, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            paydate: els.paymentDate.value,
+            amount: Number(els.paymentAmount.value)
+          })
+        });
+        const data = await res.json();
+        if (!res.ok) {
+          showBanner(data.message || 'Unable to record payment.', 'error');
+          return;
+        }
+        showBanner(`Payment ${data.payment.orno} recorded successfully.`, 'success');
+        await loadPayments(selectedSale.transno);
+      });
+
+      els.logoutBtn.addEventListener('click', async () => {
+        await fetch('/api/auth/logout', { method: 'POST' });
+        window.location.href = '/login';
+      });
+
+      (async () => {
+        if (await loadSession()) {
+          await loadDropdowns();
+          await loadSales();
+        }
+      })();
+    </script>
+  </body>
+</html>
