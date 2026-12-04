@@ -23,7 +23,16 @@ const DEFAULT_SALE_DETAILS = [
   { transno: 'TR000007', prodcode: 'PF0003', quantity: 2 }
 ];
 
+const DEFAULT_PAYMENTS = [
+  { orno: 'OR000001', paydate: '2010-06-20', amount: 3284.7, transno: 'TR000001' },
+  { orno: 'OR000002', paydate: '2010-07-05', amount: 1581.72, transno: 'TR000002' },
+  { orno: 'OR000003', paydate: '2010-07-05', amount: 7.5, transno: 'TR000003' },
+  { orno: 'OR000004', paydate: '2010-07-07', amount: 57.74, transno: 'TR000007' },
+  { orno: 'OR000005', paydate: '2010-07-09', amount: 924.99, transno: 'TR000005' }
+];
+
 module.exports = {
   DEFAULT_SALES,
-  DEFAULT_SALE_DETAILS
+  DEFAULT_SALE_DETAILS,
+  DEFAULT_PAYMENTS
 };

@@ -6,10 +6,11 @@ const {
   listProducts,
   getCurrentPrice
 } = require('./db');
-const { DEFAULT_SALES, DEFAULT_SALE_DETAILS } = require('./sales-seed');
+const { DEFAULT_SALES, DEFAULT_SALE_DETAILS, DEFAULT_PAYMENTS } = require('./sales-seed');
 
 const inMemorySales = DEFAULT_SALES.map((sale) => ({ ...sale }));
 const inMemorySaleDetails = DEFAULT_SALE_DETAILS.map((detail) => ({ ...detail }));
+const inMemoryPayments = DEFAULT_PAYMENTS.map((payment) => ({ ...payment }));
 
 function normalizeTransNo(value) {
   return String(value || '').trim().toUpperCase();
@@ -425,15 +426,109 @@ async function deleteSaleDetail(transno, prodcode) {
   return { deleted: { transno: normalized, prodcode: code }, saleTotal: result.saleTotal };
 }
 
+async function getNextOrNo() {
+  if (isConnected()) {
+    const result = await pool.query('SELECT orno FROM payment');
+    return computeNextNumber('OR', result.rows.map((row) => row.orno), 6);
+  }
+  return computeNextNumber('OR', inMemoryPayments.map((payment) => payment.orno), 6);
+}
+
+async function listPayments(transno) {
+  const normalized = normalizeTransNo(transno);
+  const detailData = await listSaleDetails(normalized);
+  if (!detailData) {
+    return null;
+  }
+
+  let rawPayments;
+  if (isConnected()) {
+    const result = await pool.query(
+      'SELECT orno, paydate, amount, transno FROM payment WHERE UPPER(transno) = $1 ORDER BY paydate ASC, orno ASC',
+      [normalized]
+    );
+    rawPayments = result.rows;
+  } else {
+    rawPayments = inMemoryPayments
+      .filter((p) => normalizeTransNo(p.transno) === normalized)
+      .sort((a, b) => a.paydate.localeCompare(b.paydate) || a.orno.localeCompare(b.orno));
+  }
+
+  const payments = rawPayments.map((p) => ({
+    orno: String(p.orno || '').trim().toUpperCase(),
+    paydate: normalizeDate(p.paydate),
+    amount: roundMoney(p.amount),
+    transno: normalized
+  }));
+  const totalPaid = roundMoney(payments.reduce((sum, item) => sum + item.amount, 0));
+  const balance = roundMoney(detailData.saleTotal - totalPaid);
+
+  return {
+    sale: detailData.sale,
+    payments,
+    saleTotal: detailData.saleTotal,
+    totalPaid,
+    balance
+  };
+}
+
+async function addPayment(transno, payload = {}) {
+  const normalized = normalizeTransNo(transno);
+  const paydate = normalizeDate(payload.paydate);
+  const amount = roundMoney(payload.amount);
+
+  const sale = await getSaleByNo(normalized);
+  if (!sale) {
+    const error = new Error('Sale transaction not found.');
+    error.code = 'NOT_FOUND';
+    throw error;
+  }
+  if (sale.status !== 'Active') {
+    const error = new Error('Cannot record payment on a deleted sale.');
+    error.code = 'INVALID_PAYMENT';
+    throw error;
+  }
+  if (!paydate) {
+    const error = new Error('Payment date is required in YYYY-MM-DD format.');
+    error.code = 'INVALID_PAYMENT';
+    throw error;
+  }
+  if (!Number.isFinite(amount) || amount <= 0) {
+    const error = new Error('Payment amount must be greater than zero.');
+    error.code = 'INVALID_PAYMENT';
+    throw error;
+  }
+
+  const orno = await getNextOrNo();
+  if (isConnected()) {
+    await pool.query(
+      'INSERT INTO payment (orno, paydate, amount, transno) VALUES ($1, $2, $3, $4)',
+      [orno, paydate, amount, normalized]
+    );
+  } else {
+    inMemoryPayments.push({ orno, paydate, amount, transno: normalized });
+  }
+
+  const updated = await listPayments(normalized);
+  return {
+    payment: updated.payments.find((p) => p.orno === orno),
+    saleTotal: updated.saleTotal,
+    totalPaid: updated.totalPaid,
+    balance: updated.balance
+  };
+}
+
 module.exports = {
   inMemorySales,
   inMemorySaleDetails,
+  inMemoryPayments,
   normalizeTransNo,
   normalizeProdCode,
   normalizeDate,
   roundMoney,
   computeNextNumber,
   getNextTransNo,
+  getNextOrNo,
   getPriceAsOf,
   listSales,
   getSaleByNo,
@@ -441,5 +536,7 @@ module.exports = {
   listSaleDetails,
   addSaleDetail,
   updateSaleDetail,
-  deleteSaleDetail
+  deleteSaleDetail,
+  listPayments,
+  addPayment
 };
