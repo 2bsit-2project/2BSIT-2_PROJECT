@@ -227,6 +227,83 @@ async function createSale(payload = {}) {
   return getSaleByNo(transno);
 }
 
+async function updateSale(transno, payload = {}) {
+  const normalized = normalizeTransNo(transno);
+  const existing = await getSaleByNo(normalized);
+  if (!existing) {
+    return null;
+  }
+  if (existing.status !== 'Active') {
+    const error = new Error('Deleted sales cannot be edited. Restore the sale first.');
+    error.code = 'INVALID_SALE';
+    throw error;
+  }
+
+  const salesdate = payload.salesdate ? normalizeDate(payload.salesdate) : existing.salesdate;
+  const custno = payload.custno ? String(payload.custno).trim().toUpperCase() : existing.custno;
+  const empno = payload.empno ? String(payload.empno).trim().toUpperCase() : existing.empno;
+
+  if (!salesdate) {
+    const error = new Error('Sales date must be in YYYY-MM-DD format.');
+    error.code = 'INVALID_SALE';
+    throw error;
+  }
+
+  const [customers, employees] = await Promise.all([
+    listCustomers({ status: 'All' }),
+    listEmployees({ status: 'All' })
+  ]);
+  if (!customers.some((c) => String(c.custno).toUpperCase() === custno)) {
+    const error = new Error(`Customer ${custno} was not found.`);
+    error.code = 'INVALID_SALE';
+    throw error;
+  }
+  if (!employees.some((e) => String(e.empno).toUpperCase() === empno)) {
+    const error = new Error(`Salesperson ${empno} was not found.`);
+    error.code = 'INVALID_SALE';
+    throw error;
+  }
+
+  const stamp = new Date().toISOString();
+  if (isConnected()) {
+    await pool.query(
+      'UPDATE sales SET salesdate = $2, custno = $3, empno = $4, stamp = NOW() WHERE UPPER(transno) = $1',
+      [normalized, salesdate, custno, empno]
+    );
+  } else {
+    const target = inMemorySales.find((item) => normalizeTransNo(item.transno) === normalized);
+    target.salesdate = salesdate;
+    target.custno = custno;
+    target.empno = empno;
+    target.stamp = stamp;
+  }
+
+  return getSaleByNo(normalized);
+}
+
+async function setSaleStatus(transno, nextStatus) {
+  const normalized = normalizeTransNo(transno);
+  const status = String(nextStatus || '').trim() === 'Deleted' ? 'Deleted' : 'Active';
+  const existing = await getSaleByNo(normalized);
+  if (!existing) {
+    return null;
+  }
+
+  const stamp = new Date().toISOString();
+  if (isConnected()) {
+    await pool.query(
+      'UPDATE sales SET status = $2, stamp = NOW() WHERE UPPER(transno) = $1',
+      [normalized, status]
+    );
+  } else {
+    const target = inMemorySales.find((item) => normalizeTransNo(item.transno) === normalized);
+    target.status = status;
+    target.stamp = stamp;
+  }
+
+  return getSaleByNo(normalized);
+}
+
 async function listSaleDetails(transno) {
   const normalized = normalizeTransNo(transno);
   const sale = await getSaleByNo(normalized);
@@ -610,6 +687,8 @@ module.exports = {
   listSales,
   getSaleByNo,
   createSale,
+  updateSale,
+  setSaleStatus,
   listSaleDetails,
   addSaleDetail,
   updateSaleDetail,

@@ -65,6 +65,8 @@ const {
   listSales,
   getSaleByNo,
   createSale,
+  updateSale,
+  setSaleStatus,
   listSaleDetails,
   addSaleDetail,
   updateSaleDetail,
@@ -1884,6 +1886,54 @@ app.post('/api/sales', requireDelegatedPermission('sales.create'), async (req, r
       return res.status(400).json({ message: error.message });
     }
     return res.status(500).json({ message: 'Unable to create sale.', error: error.message });
+  }
+});
+
+app.patch('/api/sales/:transno', requireDelegatedPermission('sales.edit'), async (req, res) => {
+  try {
+    const sale = await updateSale(req.params.transno, req.body || {});
+    if (!sale) {
+      return res.status(404).json({ message: 'Sale transaction not found.' });
+    }
+    return res.json({
+      message: 'Sale updated successfully.',
+      sale
+    });
+  } catch (error) {
+    if (error.code === 'INVALID_SALE') {
+      return res.status(400).json({ message: error.message });
+    }
+    return res.status(500).json({ message: 'Unable to update sale.', error: error.message });
+  }
+});
+
+app.delete('/api/sales/:transno', requireDelegatedPermission('sales.delete'), async (req, res) => {
+  try {
+    const sale = await setSaleStatus(req.params.transno, 'Deleted');
+    if (!sale) {
+      return res.status(404).json({ message: 'Sale transaction not found.' });
+    }
+    return res.json({
+      message: `Sale ${sale.transno} moved to Deleted.`,
+      sale
+    });
+  } catch (error) {
+    return res.status(500).json({ message: 'Unable to delete sale.', error: error.message });
+  }
+});
+
+app.patch('/api/sales/:transno/restore', requireDelegatedPermission('sales.delete'), async (req, res) => {
+  try {
+    const sale = await setSaleStatus(req.params.transno, 'Active');
+    if (!sale) {
+      return res.status(404).json({ message: 'Sale transaction not found.' });
+    }
+    return res.json({
+      message: `Sale ${sale.transno} restored to Active.`,
+      sale
+    });
+  } catch (error) {
+    return res.status(500).json({ message: 'Unable to restore sale.', error: error.message });
   }
 });
 
