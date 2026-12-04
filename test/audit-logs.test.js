@@ -60,6 +60,18 @@ test('audit log viewer is restricted to superadmin and records sales actions', a
     assert.equal(createSaleRes.status, 201);
     const sale = (await createSaleRes.json()).sale;
 
+    const addLineRes = await postJson(`${baseUrl}/api/sales/${sale.transno}/details`, {
+      prodcode: 'MD0001',
+      quantity: 2
+    }, superCookie);
+    assert.equal(addLineRes.status, 201);
+
+    const payRes = await postJson(`${baseUrl}/api/sales/${sale.transno}/payments`, {
+      paydate: '2010-08-26',
+      amount: 100
+    }, superCookie);
+    assert.equal(payRes.status, 201);
+
     const delSaleRes = await fetch(`${baseUrl}/api/sales/${sale.transno}`, {
       method: 'DELETE',
       headers: { Cookie: superCookie }
@@ -81,6 +93,18 @@ test('audit log viewer is restricted to superadmin and records sales actions', a
     assert.ok(actions.includes('ADD'));
     assert.ok(actions.includes('DELETE'));
     assert.ok(actions.includes('RESTORE'));
+
+    const detailLogsRes = await fetch(`${baseUrl}/api/audit-logs?tableName=salesdetail&search=${encodeURIComponent(sale.transno)}`, {
+      headers: { Cookie: superCookie }
+    });
+    assert.equal(detailLogsRes.status, 200);
+    assert.ok((await detailLogsRes.json()).logs.some((l) => l.action === 'ADD'));
+
+    const payLogsRes = await fetch(`${baseUrl}/api/audit-logs?tableName=payment`, {
+      headers: { Cookie: superCookie }
+    });
+    assert.equal(payLogsRes.status, 200);
+    assert.ok((await payLogsRes.json()).logs.some((l) => l.action === 'ADD'));
   } finally {
     await new Promise((resolve) => server.close(resolve));
   }
