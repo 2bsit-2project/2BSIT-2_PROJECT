@@ -122,6 +122,16 @@ const PERMISSION_MODULES = [
       { id: 'edit', label: 'Edit sale line items' },
       { id: 'delete', label: 'Delete sale line items' }
     ]
+  },
+  {
+    id: 'reports',
+    label: 'Reports',
+    actions: [
+      { id: 'products', label: 'Product Master List' },
+      { id: 'active_employees', label: 'Active Employees' },
+      { id: 'all_employees', label: 'All Employees' },
+      { id: 'employee_job_history', label: 'Employee Job History' }
+    ]
   }
 ];
 
@@ -170,7 +180,11 @@ const DEFAULT_ADMIN_PERMISSIONS = [
   'sales_details.view',
   'sales_details.create',
   'sales_details.edit',
-  'sales_details.delete'
+  'sales_details.delete',
+  'reports.products',
+  'reports.active_employees',
+  'reports.all_employees',
+  'reports.employee_job_history'
 ];
 
 const DASHBOARD_MODULES = [
@@ -244,6 +258,19 @@ const DASHBOARD_MODULES = [
     description: 'Record sales transactions, manage line items, and track payments.',
     href: '/sales',
     requires: ['sales.view']
+  },
+  {
+    id: 'reports',
+    label: 'Reports',
+    description: 'Generate operational and sales reports with Print / Save as PDF.',
+    href: '/reports',
+    requires: [],
+    anyOf: [
+      'reports.products',
+      'reports.active_employees',
+      'reports.all_employees',
+      'reports.employee_job_history'
+    ]
   }
 ];
 
