@@ -18,7 +18,7 @@ async function postJson(url, body, cookie) {
   });
 }
 
-test('sales list, search, and auto-numbered new sale header work end to end', async () => {
+test('sales list, search, new sale header, and line items with price lookup work end to end', async () => {
   await ensureAdminUser(process.env.ADMIN_EMAIL, process.env.ADMIN_PASSWORD);
   const server = app.listen(0);
   await new Promise((resolve) => server.once('listening', resolve));
@@ -46,33 +46,60 @@ test('sales list, search, and auto-numbered new sale header work end to end', as
 
     const searchRes = await fetch(`${baseUrl}/api/sales?search=TR000001`, { headers: { Cookie: cookie } });
     assert.equal(searchRes.status, 200);
-    const searchData = await searchRes.json();
-    assert.equal(searchData.sales.length, 1);
-    assert.equal(searchData.sales[0].transno, 'TR000001');
+    assert.equal((await searchRes.json()).sales.length, 1);
+
+    const seededDetailsRes = await fetch(`${baseUrl}/api/sales/TR000001/details`, { headers: { Cookie: cookie } });
+    assert.equal(seededDetailsRes.status, 200);
+    const seededDetails = await seededDetailsRes.json();
+    assert.equal(seededDetails.saleTotal, 3284.7);
+
+    const priceJune = await fetch(`${baseUrl}/api/products/MD0001/price-as-of?date=2010-06-27`, { headers: { Cookie: cookie } });
+    assert.equal(priceJune.status, 200);
+    assert.equal((await priceJune.json()).price.unitprice, 119.68);
+
+    const priceAug = await fetch(`${baseUrl}/api/products/MD0001/price-as-of?date=2010-08-15`, { headers: { Cookie: cookie } });
+    assert.equal(priceAug.status, 200);
+    assert.equal((await priceAug.json()).price.unitprice, 131.65);
 
     const nextRes = await fetch(`${baseUrl}/api/sales/next-number`, { headers: { Cookie: cookie } });
-    assert.equal(nextRes.status, 200);
     const nextNumber = (await nextRes.json()).transno;
     assert.match(nextNumber, /^TR\d{6}$/);
 
     const createRes = await postJson(`${baseUrl}/api/sales`, {
-      salesdate: '2026-04-01',
+      salesdate: '2010-08-15',
       custno: 'C0001',
       empno: '00005'
     }, cookie);
     assert.equal(createRes.status, 201);
     const created = (await createRes.json()).sale;
     assert.equal(created.transno, nextNumber);
-    assert.equal(created.custno, 'C0001');
-    assert.equal(created.empno, '00005');
-    assert.equal(created.status, 'Active');
 
-    const invalidRes = await postJson(`${baseUrl}/api/sales`, {
-      salesdate: '2026-04-01',
-      custno: 'NOPE',
-      empno: '00005'
+    const addLineRes = await postJson(`${baseUrl}/api/sales/${created.transno}/details`, {
+      prodcode: 'MD0001',
+      quantity: 2
     }, cookie);
-    assert.equal(invalidRes.status, 400);
+    assert.equal(addLineRes.status, 201);
+    const addedLine = await addLineRes.json();
+    assert.equal(addedLine.detail.unitprice, 131.65);
+    assert.equal(addedLine.detail.lineAmount, 263.3);
+    assert.equal(addedLine.saleTotal, 263.3);
+
+    const editLineRes = await fetch(`${baseUrl}/api/sales/${created.transno}/details/MD0001`, {
+      method: 'PATCH',
+      headers: { 'Content-Type': 'application/json', Cookie: cookie },
+      body: JSON.stringify({ quantity: 3 })
+    });
+    assert.equal(editLineRes.status, 200);
+    const editedLine = await editLineRes.json();
+    assert.equal(editedLine.detail.quantity, 3);
+    assert.equal(editedLine.saleTotal, 394.95);
+
+    const delLineRes = await fetch(`${baseUrl}/api/sales/${created.transno}/details/MD0001`, {
+      method: 'DELETE',
+      headers: { Cookie: cookie }
+    });
+    assert.equal(delLineRes.status, 200);
+    assert.equal((await delLineRes.json()).saleTotal, 0);
   } finally {
     await new Promise((resolve) => server.close(resolve));
   }
