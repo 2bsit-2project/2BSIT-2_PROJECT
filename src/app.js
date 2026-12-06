@@ -82,6 +82,7 @@ const {
 } = require('./config/permissions');
 const { hashPassword, verifyPassword } = require('./config/security');
 const { emailConfigured, sendPasswordResetEmail } = require('./config/email');
+const { createReportsRouter } = require('./routes/reports');
 
 const app = express();
 let activePort = PORT;
@@ -2006,6 +2007,12 @@ app.post('/api/sales/:transno/payments', requireDelegatedPermission('sales.edit'
     return res.status(500).json({ message: 'Unable to record payment.', error: error.message });
   }
 });
+
+app.use(createReportsRouter({
+  requireAuthenticatedPage,
+  requireDelegatedPermission,
+  getUserPermissions
+}));
 
 async function startServer() {
   await connectDatabase();
