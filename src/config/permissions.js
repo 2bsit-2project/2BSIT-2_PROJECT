@@ -130,7 +130,10 @@ const PERMISSION_MODULES = [
       { id: 'products', label: 'Product Master List' },
       { id: 'active_employees', label: 'Active Employees' },
       { id: 'all_employees', label: 'All Employees' },
-      { id: 'employee_job_history', label: 'Employee Job History' }
+      { id: 'employee_job_history', label: 'Employee Job History' },
+      { id: 'top_customers', label: 'Top Customers' },
+      { id: 'top_products', label: 'Top Products' },
+      { id: 'top_sales', label: 'Top Sales' }
     ]
   }
 ];
@@ -184,7 +187,10 @@ const DEFAULT_ADMIN_PERMISSIONS = [
   'reports.products',
   'reports.active_employees',
   'reports.all_employees',
-  'reports.employee_job_history'
+  'reports.employee_job_history',
+  'reports.top_customers',
+  'reports.top_products',
+  'reports.top_sales'
 ];
 
 const DASHBOARD_MODULES = [
@@ -269,7 +275,10 @@ const DASHBOARD_MODULES = [
       'reports.products',
       'reports.active_employees',
       'reports.all_employees',
-      'reports.employee_job_history'
+      'reports.employee_job_history',
+      'reports.top_customers',
+      'reports.top_products',
+      'reports.top_sales'
     ]
   }
 ];

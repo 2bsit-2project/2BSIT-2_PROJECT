@@ -7,6 +7,44 @@ const {
   listJobs,
   listJobHistory
 } = require('../config/db');
+const {
+  listSales,
+  listSaleDetails,
+  normalizeDate,
+  roundMoney
+} = require('../config/sales-db');
+
+function parseTopN(value, fallback = 10) {
+  const n = Number.parseInt(value, 10);
+  if (!Number.isFinite(n) || n <= 0) {
+    return fallback;
+  }
+  return Math.min(n, 100);
+}
+
+async function collectActiveSalesInRange(startDate, endDate) {
+  const start = normalizeDate(startDate);
+  const end = normalizeDate(endDate);
+  const sales = await listSales({ status: 'Active' });
+  const filtered = sales.filter((sale) => {
+    if (start && sale.salesdate < start) return false;
+    if (end && sale.salesdate > end) return false;
+    return true;
+  });
+
+  const enriched = [];
+  for (const sale of filtered) {
+    const data = await listSaleDetails(sale.transno);
+    if (data) {
+      enriched.push({
+        ...sale,
+        details: data.details,
+        saleTotal: data.saleTotal
+      });
+    }
+  }
+  return { start, end, sales: enriched };
+}
 
 function createReportsRouter({ requireAuthenticatedPage, requireDelegatedPermission, getUserPermissions }) {
   const router = express.Router();
@@ -103,6 +141,104 @@ function createReportsRouter({ requireAuthenticatedPage, requireDelegatedPermiss
       });
     } catch (error) {
       return res.status(500).json({ message: 'Unable to generate Employee Job History report.', error: error.message });
+    }
+  });
+
+  router.get('/api/reports/top-customers', requireDelegatedPermission('reports.top_customers'), async (req, res) => {
+    try {
+      const topN = parseTopN(req.query.topN, 10);
+      const { start, end, sales } = await collectActiveSalesInRange(req.query.startDate, req.query.endDate);
+      const totals = new Map();
+
+      for (const sale of sales) {
+        const current = totals.get(sale.custno) || {
+          custno: sale.custno,
+          custname: sale.custname,
+          transactionCount: 0,
+          totalSales: 0
+        };
+        current.transactionCount += 1;
+        current.totalSales = roundMoney(current.totalSales + sale.saleTotal);
+        totals.set(sale.custno, current);
+      }
+
+      const rows = [...totals.values()]
+        .sort((a, b) => b.totalSales - a.totalSales || a.custno.localeCompare(b.custno))
+        .slice(0, topN);
+
+      return res.json({
+        title: 'Top Customers',
+        generatedAt: new Date().toISOString(),
+        filters: { startDate: start || null, endDate: end || null, topN },
+        rows
+      });
+    } catch (error) {
+      return res.status(500).json({ message: 'Unable to generate Top Customers report.', error: error.message });
+    }
+  });
+
+  router.get('/api/reports/top-products', requireDelegatedPermission('reports.top_products'), async (req, res) => {
+    try {
+      const topN = parseTopN(req.query.topN, 10);
+      const { start, end, sales } = await collectActiveSalesInRange(req.query.startDate, req.query.endDate);
+      const totals = new Map();
+
+      for (const sale of sales) {
+        for (const item of sale.details) {
+          const current = totals.get(item.prodcode) || {
+            prodcode: item.prodcode,
+            description: item.description,
+            unit: item.unit,
+            totalQuantity: 0,
+            totalRevenue: 0
+          };
+          current.totalQuantity = roundMoney(current.totalQuantity + item.quantity);
+          current.totalRevenue = roundMoney(current.totalRevenue + item.lineAmount);
+          totals.set(item.prodcode, current);
+        }
+      }
+
+      const rows = [...totals.values()]
+        .sort((a, b) => b.totalRevenue - a.totalRevenue || a.prodcode.localeCompare(b.prodcode))
+        .slice(0, topN);
+
+      return res.json({
+        title: 'Top Products',
+        generatedAt: new Date().toISOString(),
+        filters: { startDate: start || null, endDate: end || null, topN },
+        rows
+      });
+    } catch (error) {
+      return res.status(500).json({ message: 'Unable to generate Top Products report.', error: error.message });
+    }
+  });
+
+  router.get('/api/reports/top-sales', requireDelegatedPermission('reports.top_sales'), async (req, res) => {
+    try {
+      const topN = parseTopN(req.query.topN, 10);
+      const { start, end, sales } = await collectActiveSalesInRange(req.query.startDate, req.query.endDate);
+
+      const rows = sales
+        .map((sale) => ({
+          transno: sale.transno,
+          salesdate: sale.salesdate,
+          custno: sale.custno,
+          custname: sale.custname,
+          empno: sale.empno,
+          empname: sale.empname,
+          saleTotal: sale.saleTotal
+        }))
+        .sort((a, b) => b.saleTotal - a.saleTotal || a.transno.localeCompare(b.transno))
+        .slice(0, topN);
+
+      return res.json({
+        title: 'Top Sales',
+        generatedAt: new Date().toISOString(),
+        filters: { startDate: start || null, endDate: end || null, topN },
+        rows
+      });
+    } catch (error) {
+      return res.status(500).json({ message: 'Unable to generate Top Sales report.', error: error.message });
     }
   });
 

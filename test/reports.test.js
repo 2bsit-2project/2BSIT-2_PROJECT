@@ -56,9 +56,31 @@ test('reports part 1 endpoints return data and enforce per-report rights', async
     assert.equal(jobHistRes.status, 200);
     assert.ok((await jobHistRes.json()).rows.length > 0);
 
-    await setUserPermissions(admin.id, ['reports.products']);
+    const topCustRes = await fetch(`${baseUrl}/api/reports/top-customers?startDate=2010-06-01&endDate=2010-07-31&topN=3`, { headers: { Cookie: cookie } });
+    assert.equal(topCustRes.status, 200);
+    const topCust = await topCustRes.json();
+    assert.equal(topCust.rows.length, 3);
+    assert.ok(topCust.rows[0].totalSales >= topCust.rows[1].totalSales);
+
+    const topProdRes = await fetch(`${baseUrl}/api/reports/top-products?topN=5`, { headers: { Cookie: cookie } });
+    assert.equal(topProdRes.status, 200);
+    const topProd = await topProdRes.json();
+    assert.equal(topProd.rows.length, 5);
+    assert.ok(topProd.rows[0].totalRevenue >= topProd.rows[1].totalRevenue);
+
+    const topSalesRes = await fetch(`${baseUrl}/api/reports/top-sales?startDate=2010-07-01&endDate=2010-07-31&topN=2`, { headers: { Cookie: cookie } });
+    assert.equal(topSalesRes.status, 200);
+    const topSales = await topSalesRes.json();
+    assert.equal(topSales.rows.length, 2);
+    assert.ok(topSales.rows[0].saleTotal >= topSales.rows[1].saleTotal);
+
+    await setUserPermissions(admin.id, ['reports.products', 'reports.top_sales']);
     const allowedProd = await fetch(`${baseUrl}/api/reports/products`, { headers: { Cookie: cookie } });
     assert.equal(allowedProd.status, 200);
+    const allowedTopSales = await fetch(`${baseUrl}/api/reports/top-sales`, { headers: { Cookie: cookie } });
+    assert.equal(allowedTopSales.status, 200);
+    const deniedTopCust = await fetch(`${baseUrl}/api/reports/top-customers`, { headers: { Cookie: cookie } });
+    assert.equal(deniedTopCust.status, 403);
     const deniedEmp = await fetch(`${baseUrl}/api/reports/employees/active`, { headers: { Cookie: cookie } });
     assert.equal(deniedEmp.status, 403);
   } finally {
