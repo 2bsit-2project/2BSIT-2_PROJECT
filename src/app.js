@@ -70,7 +70,9 @@ const {
   updateSaleDetail,
   deleteSaleDetail,
   listPayments,
-  addPayment
+  addPayment,
+  listTransactionBalances,
+  listCustomerBalances
 } = require('./config/sales-db');
 const {
   PERMISSION_MODULES,
@@ -2005,6 +2007,28 @@ app.post('/api/sales/:transno/payments', requireDelegatedPermission('sales.edit'
       return res.status(400).json({ message: error.message });
     }
     return res.status(500).json({ message: 'Unable to record payment.', error: error.message });
+  }
+});
+
+app.get('/api/balances/transactions', requireDelegatedPermission('sales.view'), async (req, res) => {
+  try {
+    const transactions = await listTransactionBalances({
+      search: req.query.search,
+      custno: req.query.custno,
+      status: req.query.status || 'Active'
+    });
+    return res.json({ transactions });
+  } catch (error) {
+    return res.status(500).json({ message: 'Unable to load transaction balances.', error: error.message });
+  }
+});
+
+app.get('/api/balances/customers', requireDelegatedPermission('sales.view'), async (req, res) => {
+  try {
+    const customers = await listCustomerBalances({ search: req.query.search });
+    return res.json({ customers });
+  } catch (error) {
+    return res.status(500).json({ message: 'Unable to load customer balances.', error: error.message });
   }
 });
 

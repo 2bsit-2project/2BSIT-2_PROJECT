@@ -518,6 +518,83 @@ async function addPayment(transno, payload = {}) {
   };
 }
 
+async function listTransactionBalances(filters = {}) {
+  const custFilter = String(filters.custno || '').trim().toUpperCase();
+  const sales = await listSales({
+    search: filters.search,
+    status: filters.status || 'Active'
+  });
+  const scoped = custFilter
+    ? sales.filter((s) => s.custno === custFilter)
+    : sales;
+
+  const rows = [];
+  for (const sale of scoped) {
+    const payData = await listPayments(sale.transno);
+    const saleTotal = payData ? payData.saleTotal : 0;
+    const totalPaid = payData ? payData.totalPaid : 0;
+    const balance = roundMoney(saleTotal - totalPaid);
+    const paymentStatus = balance <= 0 && saleTotal > 0
+      ? 'Paid'
+      : totalPaid > 0
+        ? 'Partial'
+        : 'Unpaid';
+    rows.push({
+      ...sale,
+      saleTotal,
+      totalPaid,
+      balance,
+      paymentStatus
+    });
+  }
+  return rows;
+}
+
+async function listCustomerBalances(filters = {}) {
+  const search = String(filters.search || '').trim().toLowerCase();
+  const [customers, txBalances] = await Promise.all([
+    listCustomers({ status: 'All' }),
+    listTransactionBalances({ status: 'Active' })
+  ]);
+
+  const map = new Map();
+  for (const c of customers) {
+    const custno = String(c.custno).toUpperCase();
+    map.set(custno, {
+      custno,
+      custname: c.custname,
+      transactionCount: 0,
+      totalSales: 0,
+      totalPaid: 0,
+      balance: 0
+    });
+  }
+
+  for (const tx of txBalances) {
+    const entry = map.get(tx.custno) || {
+      custno: tx.custno,
+      custname: tx.custname,
+      transactionCount: 0,
+      totalSales: 0,
+      totalPaid: 0,
+      balance: 0
+    };
+    entry.transactionCount += 1;
+    entry.totalSales = roundMoney(entry.totalSales + tx.saleTotal);
+    entry.totalPaid = roundMoney(entry.totalPaid + tx.totalPaid);
+    entry.balance = roundMoney(entry.totalSales - entry.totalPaid);
+    map.set(tx.custno, entry);
+  }
+
+  let rows = [...map.values()].sort((a, b) => b.balance - a.balance || a.custno.localeCompare(b.custno));
+  if (search) {
+    rows = rows.filter((r) =>
+      r.custno.toLowerCase().includes(search) || r.custname.toLowerCase().includes(search)
+    );
+  }
+  return rows;
+}
+
 module.exports = {
   inMemorySales,
   inMemorySaleDetails,
@@ -538,5 +615,7 @@ module.exports = {
   updateSaleDetail,
   deleteSaleDetail,
   listPayments,
-  addPayment
+  addPayment,
+  listTransactionBalances,
+  listCustomerBalances
 };
