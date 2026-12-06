@@ -186,7 +186,7 @@
 
       <section class="panel form-panel" id="sale-form-panel">
         <div class="form-header">
-          <h2>New Sale Header</h2>
+          <h2 id="sale-form-heading">New Sale Header</h2>
           <button class="btn-secondary" id="close-sale-form-btn" type="button">Close</button>
         </div>
         <form id="sale-form">
@@ -329,6 +329,7 @@
       let currentUser = null;
       let userPermissions = [];
       let selectedSale = null;
+      let editingSaleNo = null;
       let editingProdCode = null;
 
       const els = {
@@ -444,6 +445,8 @@
 
       async function openNewSaleForm() {
         clearBanner();
+        editingSaleNo = null;
+        document.getElementById('sale-form-heading').textContent = 'New Sale Header';
         const res = await fetch('/api/sales/next-number');
         if (res.ok) {
           const data = await res.json();
@@ -455,13 +458,30 @@
         els.saleFormPanel.classList.add('open');
       }
 
+      async function openEditSaleForm(transno) {
+        clearBanner();
+        const res = await fetch(`/api/sales/${encodeURIComponent(transno)}`);
+        if (!res.ok) {
+          showBanner('Unable to load sale for editing.', 'error');
+          return;
+        }
+        const { sale } = await res.json();
+        editingSaleNo = sale.transno;
+        document.getElementById('sale-form-heading').textContent = `Edit Sale Header — ${sale.transno}`;
+        els.saleTransno.value = sale.transno;
+        els.saleDate.value = sale.salesdate;
+        els.saleCustomer.value = sale.custno;
+        els.saleEmployee.value = sale.empno;
+        els.saleFormPanel.classList.add('open');
+      }
+
       async function loadSales() {
         const params = new URLSearchParams();
         if (els.searchInput.value.trim()) params.set('search', els.searchInput.value.trim());
         if (els.statusFilter.value) params.set('status', els.statusFilter.value);
         const res = await fetch(`/api/sales?${params.toString()}`);
         if (!res.ok) {
-          els.salesTbody.innerHTML = '<tr><td colspan="6" class="state-box">Unable to load sales.</td></tr>';
+          els.salesTbody.innerHTML = '<tr><td colspan="7" class="state-box">Unable to load sales.</td></tr>';
           return;
         }
         const { sales } = await res.json();
@@ -470,6 +490,7 @@
           return;
         }
         const canViewDetails = userPermissions.includes('sales_details.view');
+        const canEdit = userPermissions.includes('sales.edit');
         const canDelete = userPermissions.includes('sales.delete');
         els.salesTbody.innerHTML = sales.map((s) => `
           <tr>
@@ -482,6 +503,7 @@
             <td>
               <div class="action-group">
                 ${canViewDetails ? `<button class="btn-secondary" type="button" data-view-details="${escapeHtml(s.transno)}">Line Items</button>` : ''}
+                ${canEdit && s.status === 'Active' ? `<button class="btn-secondary" type="button" data-edit-sale="${escapeHtml(s.transno)}">Edit</button>` : ''}
                 ${canDelete && s.status === 'Active' ? `<button class="btn-danger" type="button" data-delete-sale="${escapeHtml(s.transno)}">Delete</button>` : ''}
                 ${canDelete && s.status !== 'Active' ? `<button class="btn-secondary" type="button" data-restore-sale="${escapeHtml(s.transno)}">Restore</button>` : ''}
               </div>
@@ -602,6 +624,11 @@
           openSaleDetails(btn.getAttribute('data-view-details'));
           return;
         }
+        const editBtn = event.target.closest('[data-edit-sale]');
+        if (editBtn) {
+          await openEditSaleForm(editBtn.getAttribute('data-edit-sale'));
+          return;
+        }
         const delBtn = event.target.closest('[data-delete-sale]');
         if (delBtn) {
           const transno = delBtn.getAttribute('data-delete-sale');
@@ -663,8 +690,10 @@
       els.saleForm.addEventListener('submit', async (event) => {
         event.preventDefault();
         clearBanner();
-        const res = await fetch('/api/sales', {
-          method: 'POST',
+        const url = editingSaleNo ? `/api/sales/${encodeURIComponent(editingSaleNo)}` : '/api/sales';
+        const method = editingSaleNo ? 'PATCH' : 'POST';
+        const res = await fetch(url, {
+          method,
           headers: { 'Content-Type': 'application/json' },
           body: JSON.stringify({
             salesdate: els.saleDate.value,
@@ -674,11 +703,13 @@
         });
         const data = await res.json();
         if (!res.ok) {
-          showBanner(data.message || 'Unable to create sale.', 'error');
+          showBanner(data.message || 'Unable to save sale.', 'error');
           return;
         }
+        const wasEdit = Boolean(editingSaleNo);
+        editingSaleNo = null;
         els.saleFormPanel.classList.remove('open');
-        showBanner(`Sale ${data.sale.transno} created successfully.`, 'success');
+        showBanner(wasEdit ? `Sale ${data.sale.transno} updated successfully.` : `Sale ${data.sale.transno} created successfully.`, 'success');
         await loadSales();
         await openSaleDetails(data.sale.transno);
       });

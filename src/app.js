@@ -87,6 +87,7 @@ const {
 const { hashPassword, verifyPassword } = require('./config/security');
 const { emailConfigured, sendPasswordResetEmail } = require('./config/email');
 const { createReportsRouter } = require('./routes/reports');
+const { recordAuditLog, listAuditLogs } = require('./config/audit-db');
 
 const app = express();
 let activePort = PORT;
@@ -1821,12 +1822,21 @@ app.put('/api/users/:id/permissions', requireDelegatedPermission('rights.manage'
     if (normalizedRequested.some((permission) => !assignable.includes(permission))) {
       return res.status(403).json({ message: 'You cannot assign rights you do not have.' });
     }
-    const inherited = getUserPermissions(target).filter((permission) => !assignable.includes(permission));
+    const beforePermissions = getUserPermissions(target);
+    const inherited = beforePermissions.filter((permission) => !assignable.includes(permission));
     const permissions = [...new Set([...inherited, ...normalizedRequested])];
     const user = await setUserPermissions(target.id, permissions);
     if (!user) {
       return res.status(404).json({ message: 'Administrator not found.' });
     }
+    await recordAuditLog({
+      tableName: 'user_permissions',
+      action: 'EDIT',
+      recordKey: String(target.id),
+      oldValues: { permissions: beforePermissions },
+      newValues: { permissions: getUserPermissions(user) },
+      actionBy: actor.email
+    });
     return res.json({
       message: 'Administrator rights updated successfully.',
       user: toResponseShape(user)
@@ -1877,6 +1887,13 @@ app.get('/api/sales/:transno', requireDelegatedPermission('sales.view'), async (
 app.post('/api/sales', requireDelegatedPermission('sales.create'), async (req, res) => {
   try {
     const sale = await createSale(req.body || {});
+    await recordAuditLog({
+      tableName: 'sales',
+      action: 'ADD',
+      recordKey: sale.transno,
+      newValues: sale,
+      actionBy: req.permissionActor.email
+    });
     return res.status(201).json({
       message: 'Sale created successfully.',
       sale
@@ -1891,10 +1908,19 @@ app.post('/api/sales', requireDelegatedPermission('sales.create'), async (req, r
 
 app.patch('/api/sales/:transno', requireDelegatedPermission('sales.edit'), async (req, res) => {
   try {
+    const before = await getSaleByNo(req.params.transno);
     const sale = await updateSale(req.params.transno, req.body || {});
     if (!sale) {
       return res.status(404).json({ message: 'Sale transaction not found.' });
     }
+    await recordAuditLog({
+      tableName: 'sales',
+      action: 'EDIT',
+      recordKey: sale.transno,
+      oldValues: before,
+      newValues: sale,
+      actionBy: req.permissionActor.email
+    });
     return res.json({
       message: 'Sale updated successfully.',
       sale
@@ -1909,10 +1935,19 @@ app.patch('/api/sales/:transno', requireDelegatedPermission('sales.edit'), async
 
 app.delete('/api/sales/:transno', requireDelegatedPermission('sales.delete'), async (req, res) => {
   try {
+    const before = await getSaleByNo(req.params.transno);
     const sale = await setSaleStatus(req.params.transno, 'Deleted');
     if (!sale) {
       return res.status(404).json({ message: 'Sale transaction not found.' });
     }
+    await recordAuditLog({
+      tableName: 'sales',
+      action: 'DELETE',
+      recordKey: sale.transno,
+      oldValues: before,
+      newValues: sale,
+      actionBy: req.permissionActor.email
+    });
     return res.json({
       message: `Sale ${sale.transno} moved to Deleted.`,
       sale
@@ -1924,10 +1959,19 @@ app.delete('/api/sales/:transno', requireDelegatedPermission('sales.delete'), as
 
 app.patch('/api/sales/:transno/restore', requireDelegatedPermission('sales.delete'), async (req, res) => {
   try {
+    const before = await getSaleByNo(req.params.transno);
     const sale = await setSaleStatus(req.params.transno, 'Active');
     if (!sale) {
       return res.status(404).json({ message: 'Sale transaction not found.' });
     }
+    await recordAuditLog({
+      tableName: 'sales',
+      action: 'RESTORE',
+      recordKey: sale.transno,
+      oldValues: before,
+      newValues: sale,
+      actionBy: req.permissionActor.email
+    });
     return res.json({
       message: `Sale ${sale.transno} restored to Active.`,
       sale
@@ -1964,6 +2008,13 @@ app.get('/api/sales/:transno/details', requireDelegatedPermission('sales_details
 app.post('/api/sales/:transno/details', requireDelegatedPermission('sales_details.create'), async (req, res) => {
   try {
     const result = await addSaleDetail(req.params.transno, req.body || {});
+    await recordAuditLog({
+      tableName: 'salesdetail',
+      action: 'ADD',
+      recordKey: `${result.detail.transno}:${result.detail.prodcode}`,
+      newValues: result.detail,
+      actionBy: req.permissionActor.email
+    });
     return res.status(201).json({
       message: 'Line item added successfully.',
       detail: result.detail,
@@ -1989,6 +2040,13 @@ app.patch('/api/sales/:transno/details/:prodcode', requireDelegatedPermission('s
     if (!result) {
       return res.status(404).json({ message: 'Line item not found.' });
     }
+    await recordAuditLog({
+      tableName: 'salesdetail',
+      action: 'EDIT',
+      recordKey: `${result.detail.transno}:${result.detail.prodcode}`,
+      newValues: result.detail,
+      actionBy: req.permissionActor.email
+    });
     return res.json({
       message: 'Line item updated successfully.',
       detail: result.detail,
@@ -2011,6 +2069,13 @@ app.delete('/api/sales/:transno/details/:prodcode', requireDelegatedPermission('
     if (!result) {
       return res.status(404).json({ message: 'Line item not found.' });
     }
+    await recordAuditLog({
+      tableName: 'salesdetail',
+      action: 'DELETE',
+      recordKey: `${result.deleted.transno}:${result.deleted.prodcode}`,
+      oldValues: result.deleted,
+      actionBy: req.permissionActor.email
+    });
     return res.json({
       message: 'Line item deleted successfully.',
       deleted: result.deleted,
@@ -2042,6 +2107,13 @@ app.get('/api/sales/:transno/payments', requireDelegatedPermission('sales.view')
 app.post('/api/sales/:transno/payments', requireDelegatedPermission('sales.edit'), async (req, res) => {
   try {
     const result = await addPayment(req.params.transno, req.body || {});
+    await recordAuditLog({
+      tableName: 'payment',
+      action: 'ADD',
+      recordKey: result.payment.orno,
+      newValues: result.payment,
+      actionBy: req.permissionActor.email
+    });
     return res.status(201).json({
       message: 'Payment recorded successfully.',
       payment: result.payment,
@@ -2087,6 +2159,30 @@ app.use(createReportsRouter({
   requireDelegatedPermission,
   getUserPermissions
 }));
+
+app.get('/audit-logs', requireAuthenticatedPage, requireModulePage('audit_logs.view', ['superadmin']), (req, res) => {
+  res.sendFile(path.join(__dirname, '..', 'public', 'audit-logs.html'));
+});
+
+app.get('/api/audit-logs', async (req, res) => {
+  try {
+    const user = await getAuthenticatedUser(req);
+    if (!user) {
+      return res.status(401).json({ message: 'Please log in to continue.' });
+    }
+    if (user.isBlocked || user.role !== 'superadmin') {
+      return res.status(403).json({ message: 'Superadmin access is required to view audit logs.' });
+    }
+    const logs = await listAuditLogs({
+      tableName: req.query.tableName,
+      action: req.query.action,
+      search: req.query.search
+    });
+    return res.json({ logs });
+  } catch (error) {
+    return res.status(500).json({ message: 'Unable to load audit logs.', error: error.message });
+  }
+});
 
 async function startServer() {
   await connectDatabase();
