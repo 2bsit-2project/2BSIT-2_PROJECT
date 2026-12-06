@@ -5,7 +5,7 @@ process.env.ADMIN_EMAIL = `sales-admin-${Date.now()}@example.com`;
 process.env.ADMIN_PASSWORD = 'sales-admin-password';
 
 const { app } = require('../src/app');
-const { ensureAdminUser } = require('../src/config/db');
+const { ensureAdminUser, setUserPermissions } = require('../src/config/db');
 
 async function postJson(url, body, cookie) {
   return fetch(url, {
@@ -19,7 +19,7 @@ async function postJson(url, body, cookie) {
 }
 
 test('sales list, search, new sale header, and line items with price lookup work end to end', async () => {
-  await ensureAdminUser(process.env.ADMIN_EMAIL, process.env.ADMIN_PASSWORD);
+  const admin = await ensureAdminUser(process.env.ADMIN_EMAIL, process.env.ADMIN_PASSWORD);
   const server = app.listen(0);
   await new Promise((resolve) => server.once('listening', resolve));
   const baseUrl = `http://127.0.0.1:${server.address().port}`;
@@ -142,6 +142,52 @@ test('sales list, search, new sale header, and line items with price lookup work
     assert.ok(c1);
     assert.ok(c1.totalSales > 0);
     assert.equal(c1.balance, Math.round((c1.totalSales - c1.totalPaid) * 100) / 100);
+
+    const softDelRes = await fetch(`${baseUrl}/api/sales/${created.transno}`, {
+      method: 'DELETE',
+      headers: { Cookie: cookie }
+    });
+    assert.equal(softDelRes.status, 200);
+    const softDeleted = (await softDelRes.json()).sale;
+    assert.equal(softDeleted.status, 'Deleted');
+    assert.ok(softDeleted.stamp);
+
+    const blockedDetailOnDeleted = await postJson(`${baseUrl}/api/sales/${created.transno}/details`, {
+      prodcode: 'AK0001',
+      quantity: 1
+    }, cookie);
+    assert.equal(blockedDetailOnDeleted.status, 400);
+
+    const restoreRes = await fetch(`${baseUrl}/api/sales/${created.transno}/restore`, {
+      method: 'PATCH',
+      headers: { Cookie: cookie }
+    });
+    assert.equal(restoreRes.status, 200);
+    const restored = (await restoreRes.json()).sale;
+    assert.equal(restored.status, 'Active');
+    assert.ok(restored.stamp);
+
+    await setUserPermissions(admin.id, ['sales.view']);
+    const deniedCreateSale = await postJson(`${baseUrl}/api/sales`, {
+      salesdate: '2010-08-20',
+      custno: 'C0001',
+      empno: '00005'
+    }, cookie);
+    assert.equal(deniedCreateSale.status, 403);
+    const deniedDeleteSale = await fetch(`${baseUrl}/api/sales/${created.transno}`, {
+      method: 'DELETE',
+      headers: { Cookie: cookie }
+    });
+    assert.equal(deniedDeleteSale.status, 403);
+    const deniedDetailsView = await fetch(`${baseUrl}/api/sales/${created.transno}/details`, {
+      headers: { Cookie: cookie }
+    });
+    assert.equal(deniedDetailsView.status, 403);
+    const deniedDetailsCreate = await postJson(`${baseUrl}/api/sales/${created.transno}/details`, {
+      prodcode: 'AK0001',
+      quantity: 1
+    }, cookie);
+    assert.equal(deniedDetailsCreate.status, 403);
   } finally {
     await new Promise((resolve) => server.close(resolve));
   }

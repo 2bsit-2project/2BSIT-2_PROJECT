@@ -234,11 +234,12 @@
                 <th>Customer</th>
                 <th>Salesperson</th>
                 <th>Status</th>
+                <th>Updated Stamp</th>
                 <th>Actions</th>
               </tr>
             </thead>
             <tbody id="sales-tbody">
-              <tr><td colspan="6" class="state-box">Loading sales...</td></tr>
+              <tr><td colspan="7" class="state-box">Loading sales...</td></tr>
             </tbody>
           </table>
         </div>
@@ -465,9 +466,11 @@
         }
         const { sales } = await res.json();
         if (!sales || sales.length === 0) {
-          els.salesTbody.innerHTML = '<tr><td colspan="6" class="state-box">No sales transactions found.</td></tr>';
+          els.salesTbody.innerHTML = '<tr><td colspan="7" class="state-box">No sales transactions found.</td></tr>';
           return;
         }
+        const canViewDetails = userPermissions.includes('sales_details.view');
+        const canDelete = userPermissions.includes('sales.delete');
         els.salesTbody.innerHTML = sales.map((s) => `
           <tr>
             <td class="code-cell">${escapeHtml(s.transno)}</td>
@@ -475,8 +478,13 @@
             <td>${escapeHtml(s.custno)} — ${escapeHtml(s.custname)}</td>
             <td>${escapeHtml(s.empno)} — ${escapeHtml(s.empname)}</td>
             <td><span class="pill ${s.status === 'Active' ? 'pill-active' : 'pill-deleted'}">${escapeHtml(s.status)}</span></td>
+            <td>${escapeHtml(s.stamp ? new Date(s.stamp).toLocaleString() : '—')}</td>
             <td>
-              <button class="btn-secondary" type="button" data-view-details="${escapeHtml(s.transno)}">Line Items</button>
+              <div class="action-group">
+                ${canViewDetails ? `<button class="btn-secondary" type="button" data-view-details="${escapeHtml(s.transno)}">Line Items</button>` : ''}
+                ${canDelete && s.status === 'Active' ? `<button class="btn-danger" type="button" data-delete-sale="${escapeHtml(s.transno)}">Delete</button>` : ''}
+                ${canDelete && s.status !== 'Active' ? `<button class="btn-secondary" type="button" data-restore-sale="${escapeHtml(s.transno)}">Restore</button>` : ''}
+              </div>
             </td>
           </tr>
         `).join('');
@@ -588,10 +596,39 @@
       els.statusFilter.addEventListener('change', loadSales);
       els.detailProduct.addEventListener('change', lookupPrice);
 
-      els.salesTbody.addEventListener('click', (event) => {
+      els.salesTbody.addEventListener('click', async (event) => {
         const btn = event.target.closest('[data-view-details]');
         if (btn) {
           openSaleDetails(btn.getAttribute('data-view-details'));
+          return;
+        }
+        const delBtn = event.target.closest('[data-delete-sale]');
+        if (delBtn) {
+          const transno = delBtn.getAttribute('data-delete-sale');
+          const res = await fetch(`/api/sales/${encodeURIComponent(transno)}`, { method: 'DELETE' });
+          const data = await res.json();
+          if (!res.ok) {
+            showBanner(data.message || 'Unable to delete sale.', 'error');
+            return;
+          }
+          showBanner(data.message, 'success');
+          if (selectedSale && selectedSale.transno === transno) {
+            els.detailsPanel.classList.remove('open');
+          }
+          await loadSales();
+          return;
+        }
+        const restoreBtn = event.target.closest('[data-restore-sale]');
+        if (restoreBtn) {
+          const transno = restoreBtn.getAttribute('data-restore-sale');
+          const res = await fetch(`/api/sales/${encodeURIComponent(transno)}/restore`, { method: 'PATCH' });
+          const data = await res.json();
+          if (!res.ok) {
+            showBanner(data.message || 'Unable to restore sale.', 'error');
+            return;
+          }
+          showBanner(data.message, 'success');
+          await loadSales();
         }
       });
 
