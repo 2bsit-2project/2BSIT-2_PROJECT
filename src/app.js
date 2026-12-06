@@ -68,7 +68,9 @@ const {
   listSaleDetails,
   addSaleDetail,
   updateSaleDetail,
-  deleteSaleDetail
+  deleteSaleDetail,
+  listPayments,
+  addPayment
 } = require('./config/sales-db');
 const {
   PERMISSION_MODULES,
@@ -1969,6 +1971,39 @@ app.delete('/api/sales/:transno/details/:prodcode', requireDelegatedPermission('
       return res.status(400).json({ message: error.message });
     }
     return res.status(500).json({ message: 'Unable to delete line item.', error: error.message });
+  }
+});
+
+app.get('/api/sales/:transno/payments', requireDelegatedPermission('sales.view'), async (req, res) => {
+  try {
+    const data = await listPayments(req.params.transno);
+    if (!data) {
+      return res.status(404).json({ message: 'Sale transaction not found.' });
+    }
+    return res.json(data);
+  } catch (error) {
+    return res.status(500).json({ message: 'Unable to load payments.', error: error.message });
+  }
+});
+
+app.post('/api/sales/:transno/payments', requireDelegatedPermission('sales.edit'), async (req, res) => {
+  try {
+    const result = await addPayment(req.params.transno, req.body || {});
+    return res.status(201).json({
+      message: 'Payment recorded successfully.',
+      payment: result.payment,
+      saleTotal: result.saleTotal,
+      totalPaid: result.totalPaid,
+      balance: result.balance
+    });
+  } catch (error) {
+    if (error.code === 'NOT_FOUND') {
+      return res.status(404).json({ message: error.message });
+    }
+    if (error.code === 'INVALID_PAYMENT') {
+      return res.status(400).json({ message: error.message });
+    }
+    return res.status(500).json({ message: 'Unable to record payment.', error: error.message });
   }
 });
 

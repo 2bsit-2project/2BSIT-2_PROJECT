@@ -100,6 +100,30 @@ test('sales list, search, new sale header, and line items with price lookup work
     });
     assert.equal(delLineRes.status, 200);
     assert.equal((await delLineRes.json()).saleTotal, 0);
+
+    const addLineAgain = await postJson(`${baseUrl}/api/sales/${created.transno}/details`, {
+      prodcode: 'MD0001',
+      quantity: 2
+    }, cookie);
+    assert.equal(addLineAgain.status, 201);
+
+    const seededPayRes = await fetch(`${baseUrl}/api/sales/TR000001/payments`, { headers: { Cookie: cookie } });
+    assert.equal(seededPayRes.status, 200);
+    const seededPay = await seededPayRes.json();
+    assert.equal(seededPay.payments.length, 1);
+    assert.equal(seededPay.totalPaid, 3284.7);
+    assert.equal(seededPay.balance, 0);
+
+    const payRes = await postJson(`${baseUrl}/api/sales/${created.transno}/payments`, {
+      paydate: '2010-08-20',
+      amount: 100
+    }, cookie);
+    assert.equal(payRes.status, 201);
+    const payData = await payRes.json();
+    assert.match(payData.payment.orno, /^OR\d{6}$/);
+    assert.equal(payData.payment.amount, 100);
+    assert.equal(payData.totalPaid, 100);
+    assert.equal(payData.balance, 163.3);
   } finally {
     await new Promise((resolve) => server.close(resolve));
   }
