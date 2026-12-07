@@ -13,7 +13,6 @@ const {
   approvePendingUser,
   setUserRole,
   setUserPermissions,
-
   updateManagedUser,
   setUserBlocked,
   updateUserPassword,
@@ -23,7 +22,6 @@ const {
   createSession,
   getSession,
   deleteSession,
-  updateUserStatus
   listCustomers,
   getCustomerByNo,
   createCustomer,
@@ -140,7 +138,6 @@ function toResponseShape(user) {
 
 const SESSION_COOKIE = 'infoman_session';
 const SESSION_DURATION_MS = 7 * 24 * 60 * 60 * 1000;
-
 const PASSWORD_RESET_DURATION_MS = 60 * 60 * 1000;
 
 function getSessionToken(req) {
@@ -407,7 +404,6 @@ function validateEmployeeInput(body, { allowEmpNo = false } = {}) {
     return { error: 'Hire date cannot be earlier than birth date.' };
   }
 
-app.get('/api/auth/session', async (req, res) => {
   return { data: { empno, lastname, firstname, gender, birthdate, hiredate } };
 }
 
@@ -1519,9 +1515,6 @@ app.get(['/api/users', '/users'], requireAdminPermission('users.view'), async (r
   try {
     const status = req.query.status ? String(req.query.status).trim().toLowerCase() : null;
     const items = await listManagedUsers(status);
-
-
-
     res.json({
       count: items.length,
       users: items.map(toResponseShape)
@@ -1530,11 +1523,6 @@ app.get(['/api/users', '/users'], requireAdminPermission('users.view'), async (r
     res.status(500).json({ message: 'Unable to fetch users.', error: error.message });
   }
 });
-
-
-app.get(['/api/users/pending', '/users/pending'], requireAdminPermission('users.view'), async (req, res) => {
-  try {
-    const items = await listManagedUsers('pending');
 
 app.get(['/api/users/pending', '/users/pending'], requireAdminPermission('users.view'), async (req, res) => {
   try {
@@ -1552,7 +1540,6 @@ app.get('/api/users/:id', requireAdminPermission('users.view'), async (req, res)
   try {
     const user = await getUserById(req.params.id);
     if (!user || String(user.role || 'user').toLowerCase() === 'superadmin') {
-
       return res.status(404).json({ message: 'User not found.' });
     }
 
@@ -1592,7 +1579,6 @@ async function registerUser(req, res) {
 
 app.post(['/api/users', '/api/users/register', '/api/register', '/users/register', '/register'], registerUser);
 
-
 app.get('/api/admin/users', requireAdminPermission('users.view'), async (req, res) => {
   try {
     const users = await listManagedUsers();
@@ -1602,7 +1588,6 @@ app.get('/api/admin/users', requireAdminPermission('users.view'), async (req, re
     return res.status(500).json({ message: 'Unable to fetch users.' });
   }
 });
-
 
 app.post('/api/admin/users', requireAdminPermission('users.create'), async (req, res) => {
   try {
@@ -1630,7 +1615,6 @@ app.post('/api/admin/users', requireAdminPermission('users.create'), async (req,
   }
 });
 
-
 app.patch('/api/admin/users/:id', requireAdminPermission('users.edit'), async (req, res) => {
   try {
     const name = String((req.body && req.body.name) || '').trim();
@@ -1652,7 +1636,6 @@ app.patch('/api/admin/users/:id', requireAdminPermission('users.edit'), async (r
     return res.status(status).json({ message: error.message || 'Unable to update user.' });
   }
 });
-
 
 app.patch('/api/admin/users/:id/block', requireAdminPermission('users.block'), async (req, res) => {
   try {
@@ -1710,8 +1693,6 @@ app.patch('/api/superadmin/users/:id/role', (req, res, next) => {
   const requiredPermission = requestedRole === 'user' ? 'roles.remove_admin' : 'roles.assign_admin';
   return requireDelegatedPermission(requiredPermission)(req, res, next);
 }, async (req, res) => {
-
-
   try {
     const role = String((req.body && req.body.role) || '').trim().toLowerCase();
     if (!['user', 'admin'].includes(role)) {
@@ -1733,7 +1714,6 @@ app.patch('/api/superadmin/users/:id/role', (req, res, next) => {
         : getUserPermissions(req.permissionActor)
       : [];
     const user = await setUserRole(req.params.id, role, permissions);
-
     if (!user) {
       return res.status(404).json({ message: 'Active user not found.' });
     }
@@ -1746,7 +1726,6 @@ app.patch('/api/superadmin/users/:id/role', (req, res, next) => {
     return res.status(500).json({ message: 'Unable to change user role.' });
   }
 });
-
 
 app.patch('/api/superadmin/users/:id/block', requireDelegatedPermission('accounts.block'), async (req, res) => {
   try {
@@ -2238,5 +2217,4 @@ module.exports = {
   app,
   startServer,
   getServerPort: () => activePort
-
 };

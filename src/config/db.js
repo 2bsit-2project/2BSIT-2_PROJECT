@@ -7,7 +7,6 @@ const {
   DB_NAME,
   DB_USER,
   DB_PASSWORD,
-  DB_SSL,
   NODE_ENV,
   ADMIN_EMAIL,
   ADMIN_PASSWORD,
@@ -19,18 +18,6 @@ const {
   DEFAULT_ADMIN_PERMISSIONS,
   normalizePermissions
 } = require('./permissions');
-
-const pool = new Pool({
-  host: DB_HOST,
-  port: DB_PORT,
-  database: DB_NAME,
-  user: DB_USER,
-  password: DB_PASSWORD,
-  ssl: DB_SSL || NODE_ENV === 'production' ? { rejectUnauthorized: false } : false,
-  max: 10,
-  idleTimeoutMillis: 30000,
-  connectionTimeoutMillis: 5000
-});
 const {
   VALID_PAYTERMS,
   DEFAULT_CUSTOMERS
@@ -89,9 +76,6 @@ let dbStatus = 'disconnected';
 let dbError = null;
 let inMemoryUsers = [];
 const inMemorySessions = new Map();
-
-const inMemoryPasswordResets = new Map();
-
 const inMemoryPasswordResets = new Map();
 const inMemoryCustomers = DEFAULT_CUSTOMERS.map((customer) => ({
   ...customer,
@@ -138,9 +122,6 @@ async function initializeDatabase() {
     `);
     await pool.query("ALTER TABLE users ADD COLUMN IF NOT EXISTS role VARCHAR(30) NOT NULL DEFAULT 'user'");
     await pool.query('ALTER TABLE users ADD COLUMN IF NOT EXISTS is_blocked BOOLEAN NOT NULL DEFAULT FALSE');
-
-    await pool.query('ALTER TABLE users ADD COLUMN IF NOT EXISTS permissions JSONB');
-
     await pool.query('ALTER TABLE users ADD COLUMN IF NOT EXISTS permissions JSONB');
     await pool.query(`
       CREATE TABLE IF NOT EXISTS user_sessions (
@@ -955,7 +936,6 @@ async function approvePendingUser(userId) {
   return { ...user };
 }
 
-
 async function setUserRole(userId, role, adminPermissions = DEFAULT_ADMIN_PERMISSIONS) {
   if (!['user', 'admin'].includes(role)) {
     const error = new Error('Role must be user or admin.');
@@ -1020,12 +1000,6 @@ async function setUserPermissions(userId, permissions) {
   return { ...user };
 }
 
-module.exports = {
-  pool,
-  connectDatabase,
-  initializeDatabase,
-  getDbStatus,
-  listUsers,
 function customerRowToRecord(row) {
   return {
     custno: row.custno,
@@ -1141,8 +1115,6 @@ async function createCustomer({ custno = '', custname, address, payterm }) {
   const normalizedPayterm = String(payterm || '').trim().toUpperCase();
   let normalizedCode = normalizeCustNo(custno);
 
-  setUserRole,
-  setUserPermissions
   if (dbStatus === 'connected') {
     if (!normalizedCode) {
       const existing = await pool.query('SELECT custno FROM customer');
