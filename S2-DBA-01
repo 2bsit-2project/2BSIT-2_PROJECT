@@ -1,0 +1,24 @@
+
+CREATE OR REPLACE VIEW v_active_customer AS
+SELECT custno, custname, address, payterm, status, stamp
+FROM customer
+WHERE COALESCE(status, 'Active') = 'Active';
+
+CREATE OR REPLACE VIEW v_active_product AS
+SELECT prodcode, description, unit, status, stamp
+FROM product
+WHERE COALESCE(status, 'Active') = 'Active';
+
+
+CREATE INDEX IF NOT EXISTS idx_customer_status ON customer (status);
+CREATE INDEX IF NOT EXISTS idx_customer_custname ON customer (custname);
+CREATE INDEX IF NOT EXISTS idx_product_status ON product (status);
+CREATE INDEX IF NOT EXISTS idx_product_description ON product (description);
+CREATE INDEX IF NOT EXISTS idx_pricehist_prodcode_effdate ON pricehist (prodcode, effdate DESC);
+
+
+SELECT * FROM v_active_customer;
+SELECT * FROM v_active_product;
+
+SELECT indexname, tablename FROM pg_indexes
+WHERE tablename IN ('customer', 'product', 'pricehist');
