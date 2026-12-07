@@ -1,0 +1,19 @@
+-- S2-DBA-02: Current price as of a given date
+
+-- 1) Current price ng lahat ng Active products as of 2026-12-07
+SELECT p.prodcode, p.description, p.unit, ph.unitprice AS current_price, ph.effdate
+FROM product p
+LEFT JOIN LATERAL (
+  SELECT unitprice, effdate
+  FROM pricehist
+  WHERE prodcode = p.prodcode
+    AND effdate <= DATE '2026-12-07'
+  ORDER BY effdate DESC
+  LIMIT 1
+) ph ON TRUE
+WHERE COALESCE(p.status, 'Active') = 'Active'
+ORDER BY p.prodcode;
+
+-- 2) Price history ng AD0001 (pang-check ng mga petsa)
+SELECT effdate, unitprice FROM pricehist
+WHERE prodcode = 'AD0001' ORDER BY effdate;

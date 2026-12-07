@@ -1,0 +1,740 @@
+<!DOCTYPE html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Employees | Hope, Inc. ERP</title>
+    <style>
+      :root {
+        color-scheme: light;
+        --bg: #b7c3d2;
+        --sidebar: #0e1d2c;
+        --panel: #ffffff;
+        --primary: #3158e8;
+        --primary-hover: #2446c8;
+        --text: #17263f;
+        --muted: #64748b;
+        --border: #e2e8f0;
+        --danger: #b42318;
+        --success: #166534;
+      }
+      * { box-sizing: border-box; }
+      body {
+        display: grid;
+        grid-template-columns: 248px minmax(0, 1fr);
+        min-height: 100vh;
+        margin: 0;
+        background: var(--bg);
+        color: var(--text);
+        font-family: Inter, ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+      }
+      aside {
+        display: flex;
+        position: sticky;
+        top: 0;
+        height: 100vh;
+        flex-direction: column;
+        gap: 24px;
+        padding: 25px 19px 18px;
+        background: var(--sidebar);
+        color: #e8eef8;
+      }
+      .brand { display: flex; align-items: center; gap: 10px; color: #f2f6fc; font-size: 0.9rem; font-weight: 600; text-decoration: none; }
+      .brand-mark { display: grid; width: 31px; height: 31px; place-items: center; border-radius: 8px; background: #16bfd0; color: white; font-size: 1.05rem; font-weight: 800; }
+      nav { display: grid; gap: 5px; }
+      nav a { display: flex; min-height: 40px; align-items: center; gap: 10px; border-radius: 8px; padding: 8px 10px; color: #aeb9c8; font-size: 0.84rem; font-weight: 500; text-decoration: none; }
+      nav a:hover { background: rgba(255,255,255,0.08); color: #fff; }
+      nav a[aria-current="page"] { background: var(--primary); color: #fff; }
+      .sidebar-bottom { display: flex; align-items: center; gap: 10px; margin-top: auto; border-top: 1px solid rgba(255,255,255,0.1); padding-top: 14px; }
+      .avatar { display: grid; width: 31px; height: 31px; flex: 0 0 31px; place-items: center; border-radius: 50%; background: #263648; color: #eaf0f8; font-size: 0.74rem; font-weight: 700; }
+      .account { min-width: 0; flex: 1; margin: 0; color: #eff3f8; font-size: 0.75rem; line-height: 1.35; }
+      .account span { display: block; color: #8492a5; font-size: 0.68rem; }
+      .logout-button { border: 0; border-radius: 7px; padding: 7px; background: transparent; color: #96a4b7; font: inherit; font-size: 0.72rem; cursor: pointer; }
+      .logout-button:hover { background: rgba(255,255,255,0.08); color: #fff; }
+      main { width: min(100%, 1440px); min-width: 0; margin: 0 auto; padding: 28px clamp(20px, 3vw, 40px) 40px; }
+      .page-heading { display: flex; align-items: center; justify-content: space-between; gap: 16px; margin-bottom: 22px; flex-wrap: wrap; }
+      .heading-actions { display: flex; align-items: center; gap: 10px; }
+      h1 { margin: 0; font-size: clamp(1.35rem, 2vw, 1.7rem); letter-spacing: -0.03em; }
+      .subtitle { margin: 4px 0 0; color: #334155; font-size: 0.85rem; }
+      .role-badge { border: 1px solid rgba(255,255,255,0.8); border-radius: 999px; padding: 7px 12px; background: rgba(255,255,255,0.85); color: #475569; font-size: 0.68rem; font-weight: 700; letter-spacing: 0.08em; text-transform: uppercase; }
+      .btn-primary { height: 38px; border: 0; border-radius: 8px; padding: 0 16px; background: var(--primary); color: #fff; font: inherit; font-size: 0.84rem; font-weight: 600; cursor: pointer; }
+      .btn-primary:hover { background: var(--primary-hover); }
+      .btn-primary:disabled { opacity: 0.6; cursor: not-allowed; }
+      .btn-secondary { height: 36px; border: 1px solid #cbd5e1; border-radius: 8px; padding: 0 12px; background: #fff; color: var(--text); font: inherit; font-size: 0.8rem; font-weight: 600; cursor: pointer; }
+      .btn-secondary:hover { background: #eff6ff; border-color: #93c5fd; color: var(--primary); }
+      .btn-danger { height: 36px; border: 1px solid #fecaca; border-radius: 8px; padding: 0 12px; background: #fef2f2; color: var(--danger); font: inherit; font-size: 0.8rem; font-weight: 600; cursor: pointer; }
+      .btn-danger:hover { background: #fee2e2; border-color: #fca5a5; }
+      .btn-restore { height: 36px; border: 1px solid #bbf7d0; border-radius: 8px; padding: 0 12px; background: #f0fdf4; color: var(--success); font: inherit; font-size: 0.8rem; font-weight: 600; cursor: pointer; }
+      .btn-restore:hover { background: #dcfce7; border-color: #86efac; }
+      .action-group { display: flex; gap: 8px; flex-wrap: wrap; }
+      .stat-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 14px; margin-bottom: 20px; }
+      .stat-card { border: 1px solid var(--border); border-radius: 12px; padding: 14px 16px; background: var(--panel); box-shadow: 0 6px 16px rgba(34,49,72,0.04); }
+      .stat-label { color: var(--muted); font-size: 0.74rem; font-weight: 600; }
+      .stat-value { display: block; margin-top: 6px; font-size: 1.5rem; font-weight: 750; letter-spacing: -0.03em; }
+      .panel { border: 1px solid var(--border); border-radius: 12px; background: var(--panel); box-shadow: 0 8px 20px rgba(34,49,72,0.05); overflow: hidden; margin-bottom: 20px; }
+      .form-panel { display: none; padding: 20px 22px; }
+      .form-panel.open { display: block; }
+      .form-header { display: flex; align-items: center; justify-content: space-between; margin-bottom: 16px; }
+      .form-header h2 { margin: 0; font-size: 1.05rem; }
+      .form-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 14px; }
+      .field { display: flex; flex-direction: column; gap: 6px; }
+      .field label { font-size: 0.78rem; font-weight: 600; color: #334155; }
+      .field input, .field select { height: 38px; border: 1px solid #cbd5e1; border-radius: 8px; padding: 0 12px; background: #fff; color: var(--text); font: inherit; font-size: 0.86rem; }
+      .field input:read-only { background: #f1f5f9; color: #475569; }
+      .field-hint { font-size: 0.72rem; color: var(--muted); }
+      .form-actions { display: flex; justify-content: flex-end; gap: 10px; margin-top: 16px; }
+      .toolbar { display: flex; flex-wrap: wrap; gap: 12px; align-items: center; padding: 16px 18px; border-bottom: 1px solid var(--border); background: #f8fafc; }
+      .toolbar input, .toolbar select { height: 38px; border: 1px solid #cbd5e1; border-radius: 8px; padding: 0 12px; background: #fff; color: var(--text); font: inherit; font-size: 0.85rem; }
+      .toolbar input { flex: 1 1 260px; }
+      .table-wrap { overflow-x: auto; }
+      table { width: 100%; border-collapse: collapse; font-size: 0.86rem; }
+      th, td { padding: 12px 16px; text-align: left; border-bottom: 1px solid var(--border); }
+      th { background: #f8fafc; color: #475569; font-size: 0.72rem; font-weight: 700; letter-spacing: 0.06em; text-transform: uppercase; }
+      tbody tr:hover { background: #f8fafc; }
+      .code-cell { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-weight: 600; color: var(--primary); white-space: nowrap; }
+      .pill { display: inline-block; border-radius: 999px; padding: 3px 10px; font-size: 0.72rem; font-weight: 700; }
+      .pill-active { background: #dcfce7; color: #166534; }
+      .pill-inactive { background: #fee2e2; color: #991b1b; }
+      .pill-gender { background: #eff6ff; color: #1d4ed8; }
+      .state-box { padding: 28px 18px; text-align: center; color: var(--muted); font-size: 0.88rem; }
+      .status-banner { display: none; margin: 14px 18px; border-radius: 8px; padding: 10px 14px; font-size: 0.84rem; }
+      .status-banner.visible { display: block; }
+      .status-banner.error { border: 1px solid #fecaca; background: #fef2f2; color: var(--danger); }
+      .status-banner.success { border: 1px solid #bbf7d0; background: #f0fdf4; color: var(--success); }
+      @media (max-width: 900px) { body { grid-template-columns: 1fr; } aside { position: static; height: auto; } .stat-grid { grid-template-columns: 1fr; } .form-grid { grid-template-columns: 1fr; } }
+    </style>
+  </head>
+  <body>
+    <aside aria-label="Main navigation">
+      <a class="brand" href="/"><span class="brand-mark" aria-hidden="true">H</span><span>Hope, Inc. ERP</span></a>
+      <nav id="sidebar-nav">
+        <a href="/dashboard">Dashboard</a>
+        <a href="/employees" aria-current="page">Employees</a>
+      </nav>
+      <div class="sidebar-bottom">
+        <div class="avatar" id="user-avatar">U</div>
+        <p class="account"><strong id="user-name">Loading...</strong><span id="user-email"></span></p>
+        <button class="logout-button" id="logout-btn" type="button">Log out</button>
+      </div>
+    </aside>
+
+    <main>
+      <header class="page-heading">
+        <div>
+          <h1>Employee Directory</h1>
+          <p class="subtitle">Search, filter, create, and edit Hope, Inc. employee records.</p>
+        </div>
+        <div class="heading-actions">
+          <button class="btn-primary" id="new-employee-btn" type="button" hidden>Add Employee</button>
+          <span class="role-badge" id="role-badge">Loading</span>
+        </div>
+      </header>
+
+      <section class="stat-grid" aria-label="Employee summary">
+        <article class="stat-card">
+          <span class="stat-label">Matching Employees</span>
+          <strong class="stat-value" id="stat-total">0</strong>
+        </article>
+        <article class="stat-card">
+          <span class="stat-label">Active</span>
+          <strong class="stat-value" id="stat-active">0</strong>
+        </article>
+        <article class="stat-card">
+          <span class="stat-label">Inactive / Separated</span>
+          <strong class="stat-value" id="stat-inactive">0</strong>
+        </article>
+      </section>
+
+      <section class="panel form-panel" id="employee-form-panel" aria-label="Employee form">
+        <div class="form-header">
+          <h2 id="form-title">Add Employee</h2>
+          <button class="btn-secondary" id="close-form-btn" type="button">Close</button>
+        </div>
+        <form id="employee-form">
+          <div class="form-grid">
+            <div class="field">
+              <label for="field-empno">Employee No</label>
+              <input id="field-empno" name="empno" type="text" maxlength="5" placeholder="Auto-generated if blank" />
+              <span class="field-hint">Up to 5 characters (e.g. 00064). Auto-generated if blank.</span>
+            </div>
+            <div class="field">
+              <label for="field-lastname">Last Name</label>
+              <input id="field-lastname" name="lastname" type="text" maxlength="50" required placeholder="e.g. Santos" />
+            </div>
+            <div class="field">
+              <label for="field-firstname">First Name</label>
+              <input id="field-firstname" name="firstname" type="text" maxlength="50" required placeholder="e.g. Maria" />
+            </div>
+            <div class="field">
+              <label for="field-gender">Gender</label>
+              <select id="field-gender" name="gender" required>
+                <option value="M">Male (M)</option>
+                <option value="F">Female (F)</option>
+              </select>
+            </div>
+            <div class="field">
+              <label for="field-birthdate">Birth Date</label>
+              <input id="field-birthdate" name="birthdate" type="date" required />
+            </div>
+            <div class="field">
+              <label for="field-hiredate">Hire Date</label>
+              <input id="field-hiredate" name="hiredate" type="date" required />
+            </div>
+          </div>
+          <div class="form-actions">
+            <button class="btn-secondary" id="cancel-form-btn" type="button">Cancel</button>
+            <button class="btn-primary" id="save-employee-btn" type="submit">Save Employee</button>
+          </div>
+        </form>
+      </section>
+
+      <section class="panel form-panel" id="job-history-panel" aria-label="Employee job history">
+        <div class="form-header">
+          <h2 id="jh-title">Job History</h2>
+          <button class="btn-secondary" id="close-jh-btn" type="button">Close</button>
+        </div>
+        <form id="jh-form" style="margin-bottom: 16px;">
+          <div class="form-grid">
+            <div class="field">
+              <label for="jh-effdate">Effective Date</label>
+              <input id="jh-effdate" type="date" required />
+            </div>
+            <div class="field">
+              <label for="jh-jobcode">Job Code</label>
+              <input id="jh-jobcode" type="text" maxlength="4" required placeholder="e.g. MGR" />
+            </div>
+            <div class="field">
+              <label for="jh-deptcode">Department Code</label>
+              <input id="jh-deptcode" type="text" maxlength="5" required placeholder="e.g. IT" />
+            </div>
+            <div class="field">
+              <label for="jh-salary">Salary</label>
+              <input id="jh-salary" type="number" step="0.01" min="0" required placeholder="e.g. 60000" />
+            </div>
+          </div>
+          <div class="form-actions">
+            <button class="btn-secondary" id="cancel-jh-edit-btn" type="button" hidden>Cancel Edit</button>
+            <button class="btn-primary" id="save-jh-btn" type="submit">Add Entry</button>
+          </div>
+        </form>
+        <div class="table-wrap">
+          <table>
+            <thead>
+              <tr>
+                <th>Effective Date</th>
+                <th>Job Code</th>
+                <th>Department</th>
+                <th>Salary</th>
+                <th>Actions</th>
+              </tr>
+            </thead>
+            <tbody id="jh-tbody">
+              <tr><td colspan="5" class="state-box">Select an employee to view job history.</td></tr>
+            </tbody>
+          </table>
+        </div>
+      </section>
+
+      <section class="panel" aria-label="Employee list">
+        <div class="toolbar">
+          <input id="search-input" type="search" placeholder="Search by employee no. or name..." aria-label="Search employees" />
+          <select id="gender-filter" aria-label="Filter by gender">
+            <option value="">All genders</option>
+            <option value="M">Male (M)</option>
+            <option value="F">Female (F)</option>
+          </select>
+          <select id="status-filter" aria-label="Filter by status">
+            <option value="Active">Active</option>
+            <option value="Inactive">Inactive</option>
+            <option value="All">All statuses</option>
+          </select>
+          <button class="btn-secondary" id="reset-btn" type="button">Reset</button>
+        </div>
+
+        <div class="status-banner" id="status-banner" role="alert"></div>
+
+        <div class="table-wrap">
+          <table>
+            <thead>
+              <tr>
+                <th>Emp No</th>
+                <th>Employee Name</th>
+                <th>Gender</th>
+                <th>Birth Date</th>
+                <th>Hire Date</th>
+                <th>Separation Date</th>
+                <th>Status</th>
+                <th>Actions</th>
+              </tr>
+            </thead>
+            <tbody id="employees-tbody">
+              <tr><td colspan="8" class="state-box">Loading employees...</td></tr>
+            </tbody>
+          </table>
+        </div>
+      </section>
+    </main>
+
+    <script>
+      const state = {
+        employees: [],
+        permissions: [],
+        editingEmpNo: null,
+        activeJhEmp: null,
+        jhEntries: [],
+        editingJhEffDate: null,
+        searchTimer: null
+      };
+
+      const elements = {
+        nav: document.getElementById('sidebar-nav'),
+        avatar: document.getElementById('user-avatar'),
+        userName: document.getElementById('user-name'),
+        userEmail: document.getElementById('user-email'),
+        roleBadge: document.getElementById('role-badge'),
+        logoutBtn: document.getElementById('logout-btn'),
+        newBtn: document.getElementById('new-employee-btn'),
+        formPanel: document.getElementById('employee-form-panel'),
+        formTitle: document.getElementById('form-title'),
+        form: document.getElementById('employee-form'),
+        closeFormBtn: document.getElementById('close-form-btn'),
+        cancelFormBtn: document.getElementById('cancel-form-btn'),
+        saveBtn: document.getElementById('save-employee-btn'),
+        fieldEmpNo: document.getElementById('field-empno'),
+        fieldLastName: document.getElementById('field-lastname'),
+        fieldFirstName: document.getElementById('field-firstname'),
+        fieldGender: document.getElementById('field-gender'),
+        fieldBirthDate: document.getElementById('field-birthdate'),
+        fieldHireDate: document.getElementById('field-hiredate'),
+        statTotal: document.getElementById('stat-total'),
+        statActive: document.getElementById('stat-active'),
+        statInactive: document.getElementById('stat-inactive'),
+        searchInput: document.getElementById('search-input'),
+        genderFilter: document.getElementById('gender-filter'),
+        statusFilter: document.getElementById('status-filter'),
+        resetBtn: document.getElementById('reset-btn'),
+        banner: document.getElementById('status-banner'),
+        tbody: document.getElementById('employees-tbody'),
+        jhPanel: document.getElementById('job-history-panel'),
+        jhTitle: document.getElementById('jh-title'),
+        closeJhBtn: document.getElementById('close-jh-btn'),
+        jhForm: document.getElementById('jh-form'),
+        jhEffDate: document.getElementById('jh-effdate'),
+        jhJobCode: document.getElementById('jh-jobcode'),
+        jhDeptCode: document.getElementById('jh-deptcode'),
+        jhSalary: document.getElementById('jh-salary'),
+        cancelJhEditBtn: document.getElementById('cancel-jh-edit-btn'),
+        saveJhBtn: document.getElementById('save-jh-btn'),
+        jhTbody: document.getElementById('jh-tbody')
+      };
+
+      function can(permission) {
+        return state.permissions.includes(permission);
+      }
+
+      function escapeHtml(value) {
+        return String(value ?? '')
+          .replaceAll('&', '&amp;')
+          .replaceAll('<', '&lt;')
+          .replaceAll('>', '&gt;')
+          .replaceAll('"', '&quot;')
+          .replaceAll("'", '&#39;');
+      }
+
+      function showBanner(message, type = 'error') {
+        elements.banner.textContent = message;
+        elements.banner.className = `status-banner visible ${type}`;
+      }
+
+      function clearBanner() {
+        elements.banner.textContent = '';
+        elements.banner.className = 'status-banner';
+      }
+
+      function openCreateForm() {
+        state.editingEmpNo = null;
+        elements.formTitle.textContent = 'Add Employee';
+        elements.fieldEmpNo.value = '';
+        elements.fieldEmpNo.readOnly = false;
+        elements.fieldLastName.value = '';
+        elements.fieldFirstName.value = '';
+        elements.fieldGender.value = 'M';
+        elements.fieldBirthDate.value = '';
+        elements.fieldHireDate.value = '';
+        elements.formPanel.classList.add('open');
+        elements.fieldLastName.focus();
+      }
+
+      function openEditForm(emp) {
+        state.editingEmpNo = emp.empno;
+        elements.formTitle.textContent = `Edit Employee ${emp.empno}`;
+        elements.fieldEmpNo.value = emp.empno;
+        elements.fieldEmpNo.readOnly = true;
+        elements.fieldLastName.value = emp.lastname || '';
+        elements.fieldFirstName.value = emp.firstname || '';
+        elements.fieldGender.value = emp.gender || 'M';
+        elements.fieldBirthDate.value = emp.birthdate || '';
+        elements.fieldHireDate.value = emp.hiredate || '';
+        elements.formPanel.classList.add('open');
+        elements.fieldLastName.focus();
+      }
+
+      function closeForm() {
+        state.editingEmpNo = null;
+        elements.formPanel.classList.remove('open');
+      }
+
+      function renderEmployees() {
+        const list = state.employees;
+        elements.statTotal.textContent = String(list.length);
+        elements.statActive.textContent = String(list.filter((e) => e.status === 'Active').length);
+        elements.statInactive.textContent = String(list.filter((e) => e.status === 'Inactive').length);
+
+        if (list.length === 0) {
+          elements.tbody.innerHTML = '<tr><td colspan="8" class="state-box">No employees match the current filters.</td></tr>';
+          return;
+        }
+
+        const allowEdit = can('employees.edit');
+        const allowDelete = can('employees.delete');
+        const allowJobHistory = can('job_history.view');
+        elements.tbody.innerHTML = list.map((emp) => {
+          const isActive = emp.status === 'Active';
+          const genderLabel = emp.gender === 'M' ? 'Male' : emp.gender === 'F' ? 'Female' : '-';
+          const buttons = [];
+          if (allowJobHistory) {
+            buttons.push(`<button class="btn-secondary" type="button" data-action="history" data-empno="${escapeHtml(emp.empno)}">Job History</button>`);
+          }
+          if (allowEdit) {
+            buttons.push(`<button class="btn-secondary" type="button" data-action="edit" data-empno="${escapeHtml(emp.empno)}">Edit</button>`);
+          }
+          if (allowDelete) {
+            if (isActive) {
+              buttons.push(`<button class="btn-danger" type="button" data-action="delete" data-empno="${escapeHtml(emp.empno)}">Deactivate</button>`);
+            } else {
+              buttons.push(`<button class="btn-restore" type="button" data-action="restore" data-empno="${escapeHtml(emp.empno)}">Restore</button>`);
+            }
+          }
+          const actionCell = buttons.length > 0
+            ? `<div class="action-group">${buttons.join('')}</div>`
+            : '<span class="field-hint">View only</span>';
+          return `
+            <tr>
+              <td class="code-cell"><a href="/employees/${encodeURIComponent(emp.empno)}" style="color: inherit; text-decoration: none;">${escapeHtml(emp.empno)}</a></td>
+              <td><a href="/employees/${encodeURIComponent(emp.empno)}" style="color: var(--primary); font-weight: 600; text-decoration: none;">${escapeHtml(emp.lastname)}, ${escapeHtml(emp.firstname)}</a></td>
+              <td><span class="pill pill-gender">${escapeHtml(genderLabel)}</span></td>
+              <td>${escapeHtml(emp.birthdate || '-')}</td>
+              <td>${escapeHtml(emp.hiredate || '-')}</td>
+              <td>${escapeHtml(emp.sepdate || '-')}</td>
+              <td><span class="pill ${isActive ? 'pill-active' : 'pill-inactive'}">${escapeHtml(emp.status)}</span></td>
+              <td>${actionCell}</td>
+            </tr>
+          `;
+        }).join('');
+      }
+
+      async function loadEmployees() {
+        clearBanner();
+        const params = new URLSearchParams();
+        const search = elements.searchInput.value.trim();
+        const gender = elements.genderFilter.value;
+        const status = elements.statusFilter.value;
+        if (search) params.set('search', search);
+        if (gender) params.set('gender', gender);
+        if (status) params.set('status', status);
+
+        try {
+          const response = await fetch(`/api/employees?${params.toString()}`);
+          if (response.status === 401) {
+            window.location.href = '/login';
+            return;
+          }
+          const data = await response.json();
+          if (!response.ok) {
+            showBanner(data.message || 'Unable to load employees.', 'error');
+            return;
+          }
+          state.employees = Array.isArray(data.employees) ? data.employees : [];
+          if (Array.isArray(data.permissions)) {
+            state.permissions = data.permissions;
+            elements.newBtn.hidden = !can('employees.create');
+          }
+          renderEmployees();
+        } catch (error) {
+          showBanner('Unable to load employees.', 'error');
+        }
+      }
+
+      async function loadSession() {
+        const response = await fetch('/api/dashboard/modules');
+        if (!response.ok) {
+          window.location.href = '/login';
+          return;
+        }
+        const data = await response.json();
+        const user = data.user || {};
+        elements.userName.textContent = user.name || 'User';
+        elements.userEmail.textContent = user.email || '';
+        elements.avatar.textContent = (user.name || 'U').slice(0, 1).toUpperCase();
+        elements.roleBadge.textContent = user.role || 'user';
+        state.permissions = Array.isArray(data.permissions) ? data.permissions : [];
+        elements.newBtn.hidden = !can('employees.create');
+
+        const modules = Array.isArray(data.modules) ? data.modules : [];
+        const links = ['<a href="/dashboard">Dashboard</a>'];
+        for (const mod of modules) {
+          const isCurrent = mod.href === '/employees' ? ' aria-current="page"' : '';
+          links.push(`<a href="${escapeHtml(mod.href)}"${isCurrent}>${escapeHtml(mod.label)}</a>`);
+        }
+        elements.nav.innerHTML = links.join('');
+      }
+
+      elements.newBtn.addEventListener('click', () => {
+        clearBanner();
+        openCreateForm();
+      });
+      elements.closeFormBtn.addEventListener('click', closeForm);
+      elements.cancelFormBtn.addEventListener('click', closeForm);
+
+      elements.form.addEventListener('submit', async (event) => {
+        event.preventDefault();
+        clearBanner();
+        elements.saveBtn.disabled = true;
+        try {
+          const payload = {
+            empno: elements.fieldEmpNo.value.trim(),
+            lastname: elements.fieldLastName.value.trim(),
+            firstname: elements.fieldFirstName.value.trim(),
+            gender: elements.fieldGender.value,
+            birthdate: elements.fieldBirthDate.value,
+            hiredate: elements.fieldHireDate.value
+          };
+          const isEdit = Boolean(state.editingEmpNo);
+          const url = isEdit ? `/api/employees/${encodeURIComponent(state.editingEmpNo)}` : '/api/employees';
+          const method = isEdit ? 'PUT' : 'POST';
+          const response = await fetch(url, {
+            method,
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify(payload)
+          });
+          const data = await response.json();
+          if (!response.ok) {
+            showBanner(data.message || 'Unable to save employee.', 'error');
+            return;
+          }
+          closeForm();
+          showBanner(data.message || 'Employee saved.', 'success');
+          await loadEmployees();
+        } finally {
+          elements.saveBtn.disabled = false;
+        }
+      });
+
+      elements.tbody.addEventListener('click', async (event) => {
+        const button = event.target.closest('button[data-action]');
+        if (!button) return;
+        const action = button.dataset.action;
+        const emp = state.employees.find((item) => item.empno === button.dataset.empno);
+        if (!emp) return;
+        clearBanner();
+
+        if (action === 'history') {
+          await openJobHistory(emp);
+          return;
+        }
+        if (action === 'edit') {
+          openEditForm(emp);
+          return;
+        }
+        if (action === 'delete') {
+          const today = new Date().toISOString().slice(0, 10);
+          const sepdate = window.prompt(
+            `Enter separation date (YYYY-MM-DD) to deactivate ${emp.lastname}, ${emp.firstname} (${emp.empno}):`,
+            today
+          );
+          if (sepdate === null) return;
+          const res = await fetch(`/api/employees/${encodeURIComponent(emp.empno)}`, {
+            method: 'DELETE',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ sepdate: sepdate.trim() })
+          });
+          const data = await res.json();
+          if (!res.ok) {
+            showBanner(data.message || 'Unable to deactivate employee.', 'error');
+            return;
+          }
+          showBanner(data.message || 'Employee deactivated.', 'success');
+          await loadEmployees();
+          return;
+        }
+        if (action === 'restore') {
+          const res = await fetch(`/api/employees/${encodeURIComponent(emp.empno)}/restore`, {
+            method: 'PATCH'
+          });
+          const data = await res.json();
+          if (!res.ok) {
+            showBanner(data.message || 'Unable to restore employee.', 'error');
+            return;
+          }
+          showBanner(data.message || 'Employee restored.', 'success');
+          await loadEmployees();
+        }
+      });
+
+      elements.searchInput.addEventListener('input', () => {
+        clearTimeout(state.searchTimer);
+        state.searchTimer = setTimeout(loadEmployees, 200);
+      });
+      elements.genderFilter.addEventListener('change', loadEmployees);
+      elements.statusFilter.addEventListener('change', loadEmployees);
+      elements.resetBtn.addEventListener('click', () => {
+        elements.searchInput.value = '';
+        elements.genderFilter.value = '';
+        elements.statusFilter.value = 'Active';
+        clearBanner();
+        loadEmployees();
+      });
+      elements.logoutBtn.addEventListener('click', async () => {
+        await fetch('/api/auth/logout', { method: 'POST' });
+        window.location.href = '/login';
+      });
+
+      function resetJobHistoryForm() {
+        state.editingJhEffDate = null;
+        elements.jhEffDate.value = '';
+        elements.jhJobCode.value = '';
+        elements.jhDeptCode.value = '';
+        elements.jhSalary.value = '';
+        elements.saveJhBtn.textContent = 'Add Entry';
+        elements.cancelJhEditBtn.hidden = true;
+      }
+
+      function renderJobHistory() {
+        const allowEdit = can('job_history.edit');
+        const allowDelete = can('job_history.delete');
+        elements.jhForm.hidden = !(can('job_history.create') || (allowEdit && state.editingJhEffDate));
+        if (state.jhEntries.length === 0) {
+          elements.jhTbody.innerHTML = '<tr><td colspan="5" class="state-box">No job history entries yet.</td></tr>';
+          return;
+        }
+        elements.jhTbody.innerHTML = state.jhEntries.map((entry) => {
+          const btns = [];
+          if (allowEdit) {
+            btns.push(`<button class="btn-secondary" type="button" data-jh-action="edit" data-effdate="${escapeHtml(entry.effdate)}">Edit</button>`);
+          }
+          if (allowDelete) {
+            btns.push(`<button class="btn-danger" type="button" data-jh-action="delete" data-effdate="${escapeHtml(entry.effdate)}">Delete</button>`);
+          }
+          const salaryFormatted = Number(entry.salary).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+          return `
+            <tr>
+              <td>${escapeHtml(entry.effdate)}</td>
+              <td class="code-cell">${escapeHtml(entry.jobcode)}</td>
+              <td>${escapeHtml(entry.deptcode)}</td>
+              <td>${escapeHtml(salaryFormatted)}</td>
+              <td>${btns.length > 0 ? `<div class="action-group">${btns.join('')}</div>` : '<span class="field-hint">View only</span>'}</td>
+            </tr>
+          `;
+        }).join('');
+      }
+
+      async function openJobHistory(emp) {
+        state.activeJhEmp = emp;
+        resetJobHistoryForm();
+        elements.jhTitle.textContent = `Job History — ${emp.lastname}, ${emp.firstname} (${emp.empno})`;
+        elements.jhPanel.classList.add('open');
+        const res = await fetch(`/api/employees/${encodeURIComponent(emp.empno)}/job-history`);
+        const data = await res.json();
+        if (!res.ok) {
+          showBanner(data.message || 'Unable to load job history.', 'error');
+          return;
+        }
+        state.jhEntries = Array.isArray(data.history) ? data.history : [];
+        renderJobHistory();
+      }
+
+      elements.closeJhBtn.addEventListener('click', () => {
+        state.activeJhEmp = null;
+        resetJobHistoryForm();
+        elements.jhPanel.classList.remove('open');
+      });
+      elements.cancelJhEditBtn.addEventListener('click', () => {
+        resetJobHistoryForm();
+        renderJobHistory();
+      });
+
+      elements.jhForm.addEventListener('submit', async (event) => {
+        event.preventDefault();
+        if (!state.activeJhEmp) return;
+        clearBanner();
+        elements.saveJhBtn.disabled = true;
+        try {
+          const payload = {
+            effdate: elements.jhEffDate.value,
+            jobcode: elements.jhJobCode.value.trim().toUpperCase(),
+            deptcode: elements.jhDeptCode.value.trim().toUpperCase(),
+            salary: Number(elements.jhSalary.value)
+          };
+          const isEdit = Boolean(state.editingJhEffDate);
+          const url = isEdit
+            ? `/api/employees/${encodeURIComponent(state.activeJhEmp.empno)}/job-history/${encodeURIComponent(state.editingJhEffDate)}`
+            : `/api/employees/${encodeURIComponent(state.activeJhEmp.empno)}/job-history`;
+          const res = await fetch(url, {
+            method: isEdit ? 'PUT' : 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify(payload)
+          });
+          const data = await res.json();
+          if (!res.ok) {
+            showBanner(data.message || 'Unable to save job history entry.', 'error');
+            return;
+          }
+          showBanner(data.message || 'Job history saved.', 'success');
+          await openJobHistory(state.activeJhEmp);
+        } finally {
+          elements.saveJhBtn.disabled = false;
+        }
+      });
+
+      elements.jhTbody.addEventListener('click', async (event) => {
+        const button = event.target.closest('button[data-jh-action]');
+        if (!button || !state.activeJhEmp) return;
+        const effdate = button.dataset.effdate;
+        const entry = state.jhEntries.find((item) => item.effdate === effdate);
+        if (!entry) return;
+        clearBanner();
+
+        if (button.dataset.jhAction === 'edit') {
+          state.editingJhEffDate = entry.effdate;
+          elements.jhEffDate.value = entry.effdate;
+          elements.jhJobCode.value = entry.jobcode;
+          elements.jhDeptCode.value = entry.deptcode;
+          elements.jhSalary.value = String(entry.salary);
+          elements.saveJhBtn.textContent = 'Update Entry';
+          elements.cancelJhEditBtn.hidden = false;
+          elements.jhForm.hidden = false;
+          return;
+        }
+        if (button.dataset.jhAction === 'delete') {
+          if (!window.confirm(`Delete job history entry on ${entry.effdate}?`)) return;
+          const res = await fetch(
+            `/api/employees/${encodeURIComponent(state.activeJhEmp.empno)}/job-history/${encodeURIComponent(entry.effdate)}`,
+            { method: 'DELETE' }
+          );
+          const data = await res.json();
+          if (!res.ok) {
+            showBanner(data.message || 'Unable to delete job history entry.', 'error');
+            return;
+          }
+          showBanner(data.message || 'Job history entry deleted.', 'success');
+          await openJobHistory(state.activeJhEmp);
+        }
+      });
+
+      (async () => {
+        await loadSession();
+        await loadEmployees();
+      })();
+    </script>
+  </body>
+</html>

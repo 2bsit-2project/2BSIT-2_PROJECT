@@ -1,0 +1,15 @@
+-- S2-DBA-03: Validation constraints (payTerms, unit)
+
+-- 1) Existing check constraints
+SELECT conrelid::regclass AS tbl, conname, pg_get_constraintdef(oid) AS rule
+FROM pg_constraint
+WHERE contype = 'c'
+  AND conrelid IN ('customer'::regclass, 'product'::regclass);
+
+-- 2) Invalid payterm (expected: violates check constraint "pay_ck")
+INSERT INTO customer (custno, custname, address, payterm)
+VALUES ('C9999', 'Test', 'Test', 'XXX');
+
+-- 3) Invalid unit (expected: violates check constraint "unit_ck")
+INSERT INTO product (prodcode, description, unit)
+VALUES ('PD9999', 'Test', 'box');

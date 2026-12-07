@@ -1,0 +1,232 @@
+<!DOCTYPE html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Employee Profile | Hope, Inc. ERP</title>
+    <style>
+      :root {
+        color-scheme: light;
+        --bg: #b7c3d2;
+        --sidebar: #0e1d2c;
+        --panel: #ffffff;
+        --primary: #3158e8;
+        --text: #17263f;
+        --muted: #64748b;
+        --border: #e2e8f0;
+        --danger: #b42318;
+      }
+      * { box-sizing: border-box; }
+      body {
+        display: grid;
+        grid-template-columns: 248px minmax(0, 1fr);
+        min-height: 100vh;
+        margin: 0;
+        background: var(--bg);
+        color: var(--text);
+        font-family: Inter, ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+      }
+      aside {
+        display: flex;
+        position: sticky;
+        top: 0;
+        height: 100vh;
+        flex-direction: column;
+        gap: 24px;
+        padding: 25px 19px 18px;
+        background: var(--sidebar);
+        color: #e8eef8;
+      }
+      .brand { display: flex; align-items: center; gap: 10px; color: #f2f6fc; font-size: 0.9rem; font-weight: 600; text-decoration: none; }
+      .brand-mark { display: grid; width: 31px; height: 31px; place-items: center; border-radius: 8px; background: #16bfd0; color: white; font-size: 1.05rem; font-weight: 800; }
+      nav { display: grid; gap: 5px; }
+      nav a { display: flex; min-height: 40px; align-items: center; gap: 10px; border-radius: 8px; padding: 8px 10px; color: #aeb9c8; font-size: 0.84rem; font-weight: 500; text-decoration: none; }
+      nav a:hover { background: rgba(255,255,255,0.08); color: #fff; }
+      nav a[aria-current="page"] { background: var(--primary); color: #fff; }
+      .sidebar-bottom { display: flex; align-items: center; gap: 10px; margin-top: auto; border-top: 1px solid rgba(255,255,255,0.1); padding-top: 14px; }
+      .avatar { display: grid; width: 31px; height: 31px; flex: 0 0 31px; place-items: center; border-radius: 50%; background: #263648; color: #eaf0f8; font-size: 0.74rem; font-weight: 700; }
+      .account { min-width: 0; flex: 1; margin: 0; color: #eff3f8; font-size: 0.75rem; line-height: 1.35; }
+      .account span { display: block; color: #8492a5; font-size: 0.68rem; }
+      .logout-button { border: 0; border-radius: 7px; padding: 7px; background: transparent; color: #96a4b7; font: inherit; font-size: 0.72rem; cursor: pointer; }
+      .logout-button:hover { background: rgba(255,255,255,0.08); color: #fff; }
+      main { width: min(100%, 1100px); min-width: 0; margin: 0 auto; padding: 28px clamp(20px, 3vw, 40px) 40px; }
+      .back-link { display: inline-block; margin-bottom: 14px; color: #1e3a8a; font-size: 0.84rem; font-weight: 600; text-decoration: none; }
+      .back-link:hover { text-decoration: underline; }
+      .page-heading { display: flex; align-items: center; justify-content: space-between; gap: 16px; margin-bottom: 20px; flex-wrap: wrap; }
+      h1 { margin: 0; font-size: clamp(1.35rem, 2vw, 1.7rem); letter-spacing: -0.03em; }
+      .subtitle { margin: 4px 0 0; color: #334155; font-size: 0.86rem; }
+      .panel { border: 1px solid var(--border); border-radius: 12px; background: var(--panel); padding: 20px 22px; box-shadow: 0 8px 20px rgba(34,49,72,0.05); margin-bottom: 20px; }
+      .panel h2 { margin: 0 0 16px; font-size: 1.05rem; }
+      .info-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 16px; }
+      .info-item span { display: block; font-size: 0.74rem; color: var(--muted); font-weight: 600; margin-bottom: 4px; }
+      .info-item strong { font-size: 0.94rem; }
+      .pill { display: inline-block; border-radius: 999px; padding: 3px 10px; font-size: 0.72rem; font-weight: 700; }
+      .pill-active { background: #dcfce7; color: #166534; }
+      .pill-inactive { background: #fee2e2; color: #991b1b; }
+      .pill-current { background: #dbeafe; color: #1d4ed8; margin-left: 8px; }
+      .timeline { list-style: none; margin: 0; padding: 0 0 0 18px; border-left: 2px solid #cbd5e1; display: grid; gap: 16px; }
+      .timeline-item { position: relative; padding: 12px 16px; border: 1px solid var(--border); border-radius: 10px; background: #f8fafc; }
+      .timeline-item::before { content: ""; position: absolute; left: -25px; top: 18px; width: 10px; height: 10px; border-radius: 50%; background: var(--primary); border: 2px solid #fff; }
+      .timeline-date { font-size: 0.76rem; font-weight: 700; color: var(--muted); }
+      .timeline-role { margin: 4px 0; font-size: 0.96rem; font-weight: 700; }
+      .timeline-meta { font-size: 0.84rem; color: #334155; }
+      .status-banner { display: none; margin-bottom: 16px; border-radius: 8px; padding: 10px 14px; font-size: 0.84rem; border: 1px solid #fecaca; background: #fef2f2; color: var(--danger); }
+      .status-banner.visible { display: block; }
+      .empty-state { color: var(--muted); font-size: 0.88rem; margin: 0; }
+      @media (max-width: 900px) { body { grid-template-columns: 1fr; } aside { position: static; height: auto; } .info-grid { grid-template-columns: 1fr; } }
+    </style>
+  </head>
+  <body>
+    <aside aria-label="Main navigation">
+      <a class="brand" href="/"><span class="brand-mark" aria-hidden="true">H</span><span>Hope, Inc. ERP</span></a>
+      <nav id="sidebar-nav">
+        <a href="/dashboard">Dashboard</a>
+        <a href="/employees" aria-current="page">Employees</a>
+      </nav>
+      <div class="sidebar-bottom">
+        <div class="avatar" id="user-avatar">U</div>
+        <p class="account"><strong id="user-name">Loading...</strong><span id="user-email"></span></p>
+        <button class="logout-button" id="logout-btn" type="button">Log out</button>
+      </div>
+    </aside>
+
+    <main>
+      <a class="back-link" href="/employees">&larr; Back to Employee Directory</a>
+      <div class="status-banner" id="error-banner" role="alert"></div>
+
+      <header class="page-heading">
+        <div>
+          <h1 id="profile-name">Employee Profile</h1>
+          <p class="subtitle" id="profile-subtitle">Loading employee details...</p>
+        </div>
+        <span class="pill" id="profile-status"></span>
+      </header>
+
+      <section class="panel" aria-label="Employee details">
+        <h2>Employee Information</h2>
+        <div class="info-grid">
+          <div class="info-item"><span>Employee No</span><strong id="info-empno">-</strong></div>
+          <div class="info-item"><span>Gender</span><strong id="info-gender">-</strong></div>
+          <div class="info-item"><span>Birth Date</span><strong id="info-birthdate">-</strong></div>
+          <div class="info-item"><span>Hire Date</span><strong id="info-hiredate">-</strong></div>
+          <div class="info-item"><span>Separation Date</span><strong id="info-sepdate">-</strong></div>
+          <div class="info-item"><span>Current Position</span><strong id="info-current">-</strong></div>
+        </div>
+      </section>
+
+      <section class="panel" aria-label="Job timeline">
+        <h2>Job Timeline</h2>
+        <div id="timeline-container">
+          <p class="empty-state">Loading job timeline...</p>
+        </div>
+      </section>
+    </main>
+
+    <script>
+      const empno = decodeURIComponent(window.location.pathname.split('/').filter(Boolean).pop() || '');
+
+      function escapeHtml(value) {
+        return String(value ?? '')
+          .replaceAll('&', '&amp;')
+          .replaceAll('<', '&lt;')
+          .replaceAll('>', '&gt;')
+          .replaceAll('"', '&quot;')
+          .replaceAll("'", '&#39;');
+      }
+
+      function showError(message) {
+        const banner = document.getElementById('error-banner');
+        banner.textContent = message;
+        banner.classList.add('visible');
+      }
+
+      async function loadSession() {
+        const res = await fetch('/api/dashboard/modules');
+        if (!res.ok) {
+          window.location.href = '/login';
+          return;
+        }
+        const data = await res.json();
+        const user = data.user || {};
+        document.getElementById('user-name').textContent = user.name || 'User';
+        document.getElementById('user-email').textContent = user.email || '';
+        document.getElementById('user-avatar').textContent = (user.name || 'U').slice(0, 1).toUpperCase();
+
+        const links = ['<a href="/dashboard">Dashboard</a>'];
+        for (const mod of (data.modules || [])) {
+          const isCurrent = mod.href === '/employees' ? ' aria-current="page"' : '';
+          links.push(`<a href="${escapeHtml(mod.href)}"${isCurrent}>${escapeHtml(mod.label)}</a>`);
+        }
+        document.getElementById('sidebar-nav').innerHTML = links.join('');
+      }
+
+      async function loadProfile() {
+        const res = await fetch(`/api/employees/${encodeURIComponent(empno)}/profile`);
+        if (res.status === 401) {
+          window.location.href = '/login';
+          return;
+        }
+        const data = await res.json();
+        if (!res.ok) {
+          showError(data.message || 'Unable to load employee profile.');
+          document.getElementById('timeline-container').innerHTML = '<p class="empty-state">No timeline available.</p>';
+          return;
+        }
+
+        const emp = data.employee;
+        const canViewJobHistory = Boolean(data.canViewJobHistory);
+        const current = canViewJobHistory ? data.currentPosition : null;
+        const timeline = canViewJobHistory && Array.isArray(data.timeline) ? data.timeline : [];
+
+        document.getElementById('profile-name').textContent = `${emp.lastname}, ${emp.firstname}`;
+        document.getElementById('profile-subtitle').textContent = `Employee #${emp.empno}`;
+        const statusEl = document.getElementById('profile-status');
+        statusEl.textContent = emp.status;
+        statusEl.className = `pill ${emp.status === 'Active' ? 'pill-active' : 'pill-inactive'}`;
+
+        document.getElementById('info-empno').textContent = emp.empno;
+        document.getElementById('info-gender').textContent = emp.gender === 'M' ? 'Male' : emp.gender === 'F' ? 'Female' : '-';
+        document.getElementById('info-birthdate').textContent = emp.birthdate || '-';
+        document.getElementById('info-hiredate').textContent = emp.hiredate || '-';
+        document.getElementById('info-sepdate').textContent = emp.sepdate || '-';
+        document.getElementById('info-current').textContent = !canViewJobHistory
+          ? 'Restricted'
+          : current
+            ? `${current.jobcode} (${current.deptcode})`
+            : 'No assignment recorded';
+
+        const container = document.getElementById('timeline-container');
+        if (!canViewJobHistory) {
+          container.innerHTML = '<p class="empty-state">Restricted: View Job History permission is required to view job timeline and salary details.</p>';
+          return;
+        }
+        if (timeline.length === 0) {
+          container.innerHTML = '<p class="empty-state">No job history records found for this employee.</p>';
+          return;
+        }
+
+        container.innerHTML = `<ol class="timeline">${timeline.map((item, index) => {
+          const salaryText = Number(item.salary).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+          const badge = index === 0 ? '<span class="pill pill-current">Current</span>' : '';
+          return `
+            <li class="timeline-item">
+              <div class="timeline-date">Effective ${escapeHtml(item.effdate)}${badge}</div>
+              <div class="timeline-role">Job: ${escapeHtml(item.jobcode)} &middot; Department: ${escapeHtml(item.deptcode)}</div>
+              <div class="timeline-meta">Salary: ${escapeHtml(salaryText)}</div>
+            </li>
+          `;
+        }).join('')}</ol>`;
+      }
+
+      document.getElementById('logout-btn').addEventListener('click', async () => {
+        await fetch('/api/auth/logout', { method: 'POST' });
+        window.location.href = '/login';
+      });
+
+      (async () => {
+        await loadSession();
+        await loadProfile();
+      })();
+    </script>
+  </body>
+</html>
