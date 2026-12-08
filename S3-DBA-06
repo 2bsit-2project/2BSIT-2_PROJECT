@@ -1,0 +1,14 @@
+-- S3-DBA-06: Indexes for HR tables
+
+CREATE INDEX IF NOT EXISTS idx_jobhistory_jobcode ON jobhistory (jobcode);
+CREATE INDEX IF NOT EXISTS idx_jobhistory_deptcode ON jobhistory (deptcode);
+CREATE INDEX IF NOT EXISTS idx_employee_name ON employee (lastname, firstname);
+CREATE INDEX IF NOT EXISTS idx_job_jobdesc ON job (jobdesc);
+CREATE INDEX IF NOT EXISTS idx_department_deptname ON department (deptname);
+CREATE INDEX IF NOT EXISTS idx_app_user_empno ON app_user (empno);
+
+-- Verify
+SELECT tablename, indexname FROM pg_indexes
+WHERE schemaname = 'public'
+  AND tablename IN ('employee', 'job', 'department', 'jobhistory', 'app_user')
+ORDER BY tablename, indexname;
