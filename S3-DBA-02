@@ -1,0 +1,26 @@
+-- S3-DBA-02: No duplicate jobhistory per employee and effective date
+
+-- 1) Check for existing duplicates (expected: 0 rows)
+SELECT empno, effdate, COUNT(*)
+FROM jobhistory
+GROUP BY empno, effdate
+HAVING COUNT(*) > 1;
+
+-- 2) Add the unique constraint
+ALTER TABLE jobhistory
+  ADD CONSTRAINT uq_jobhistory_empno_effdate UNIQUE (empno, effdate);
+
+-- 3) Verify constraints
+SELECT conname, pg_get_constraintdef(oid) AS rule
+FROM pg_constraint
+WHERE conrelid = 'jobhistory'::regclass
+  AND contype IN ('p', 'u');
+
+-- 4) Test: same empno and effdate, different jobcode
+-- (expected: duplicate key value violates unique constraint "uq_jobhistory_empno_effdate")
+INSERT INTO jobhistory (empno, jobcode, effdate, salary)
+SELECT empno,
+       (SELECT jobcode FROM job WHERE jobcode <> jh.jobcode LIMIT 1),
+       effdate, salary
+FROM jobhistory jh
+LIMIT 1;
