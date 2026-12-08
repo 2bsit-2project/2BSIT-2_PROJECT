@@ -1,0 +1,26 @@
+-- S3-DBA-03: Foreign key app_user.empno -> employee.empno
+
+-- 1) Check column types (employee.empno is VARCHAR(5))
+SELECT table_name, column_name, data_type, character_maximum_length
+FROM information_schema.columns
+WHERE table_schema = 'public'
+  AND ((table_name = 'app_user' AND column_name = 'empno')
+    OR (table_name = 'employee' AND column_name = 'empno'));
+
+-- 2) Add column and foreign key
+ALTER TABLE app_user ADD COLUMN IF NOT EXISTS empno VARCHAR(5);
+
+ALTER TABLE app_user
+  ADD CONSTRAINT fk_app_user_empno
+  FOREIGN KEY (empno) REFERENCES employee (empno);
+
+-- 3) Verify foreign keys on app_user
+SELECT conname, pg_get_constraintdef(oid) AS rule
+FROM pg_constraint
+WHERE conrelid = 'app_user'::regclass
+  AND contype = 'f';
+
+-- 4) Test: empno not in employee
+-- (expected: violates foreign key constraint "fk_app_user_empno")
+UPDATE app_user SET empno = '99999'
+WHERE user_id = (SELECT user_id FROM app_user LIMIT 1);
