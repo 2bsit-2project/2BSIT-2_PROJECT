@@ -1,0 +1,17 @@
+-- S3-DBA-05: HR demo data
+
+-- 1) Row counts
+SELECT 'employee' AS tbl, COUNT(*) FROM employee
+UNION ALL SELECT 'job', COUNT(*) FROM job
+UNION ALL SELECT 'department', COUNT(*) FROM department
+UNION ALL SELECT 'jobhistory', COUNT(*) FROM jobhistory;
+
+-- 2) Sample employees with job, department, and salary history
+SELECT e.empno, e.lastname, e.firstname,
+       jh.effdate, j.jobdesc, d.deptname, jh.salary
+FROM employee e
+JOIN jobhistory jh ON jh.empno = e.empno
+JOIN job j ON j.jobcode = jh.jobcode
+JOIN department d ON d.deptcode = jh.deptcode
+ORDER BY e.empno, jh.effdate
+LIMIT 20;
