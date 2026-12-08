@@ -1,0 +1,12 @@
+#!/bin/bash
+# S3-DBA-06: Backup and restore of HR tables
+# Set DATABASE_URL first (Supabase > Connect > connection string).
+# Never commit the real password.
+
+# BACKUP
+pg_dump "$DATABASE_URL" \
+  -t public.employee -t public.job -t public.department -t public.jobhistory \
+  --data-only --inserts -f hr_backup.sql
+
+# RESTORE
+psql "$DATABASE_URL" -f hr_backup.sql
