@@ -1,0 +1,31 @@
+-- S4-DBA-01: Query: sales totals and line amounts
+
+-- 1) Line amounts: quantity x price as of sales date
+CREATE OR REPLACE VIEW v_sales_line_amounts AS
+SELECT s.transno, s.salesdate, s.custno, sd.prodcode,
+       sd.quantity, ph.unitprice,
+       sd.quantity * ph.unitprice AS line_amount
+FROM sales s
+JOIN salesdetail sd ON sd.transno = s.transno
+LEFT JOIN LATERAL (
+  SELECT unitprice
+  FROM pricehist
+  WHERE prodcode = sd.prodcode
+    AND effdate <= s.salesdate
+  ORDER BY effdate DESC
+  LIMIT 1
+) ph ON TRUE
+WHERE COALESCE(s.is_deleted, false) = false
+  AND COALESCE(sd.is_deleted, false) = false;
+
+-- 2) Sales totals per transaction
+CREATE OR REPLACE VIEW v_sales_totals AS
+SELECT transno, salesdate, custno,
+       COUNT(*) AS line_count,
+       SUM(line_amount) AS total_amount
+FROM v_sales_line_amounts
+GROUP BY transno, salesdate, custno;
+
+-- 3) Verify
+SELECT * FROM v_sales_line_amounts ORDER BY transno, prodcode;
+SELECT * FROM v_sales_totals ORDER BY transno;
