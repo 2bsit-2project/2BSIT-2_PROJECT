@@ -1,0 +1,26 @@
+-- S4-DBA-04: Audit log query with filters
+
+CREATE OR REPLACE FUNCTION audit_search(
+  p_table TEXT DEFAULT NULL,
+  p_action TEXT DEFAULT NULL,
+  p_key TEXT DEFAULT NULL,
+  p_by TEXT DEFAULT NULL,
+  p_n INT DEFAULT 50
+)
+RETURNS SETOF audit_log
+LANGUAGE sql STABLE AS $$
+  SELECT * FROM audit_log a
+  WHERE (p_table IS NULL OR a.table_name = p_table)
+    AND (p_action IS NULL OR a.action = p_action)
+    AND (p_key IS NULL OR a.record_key::text = p_key)
+    AND (p_by IS NULL OR a.action_by::text = p_by)
+  ORDER BY a.audit_id DESC
+  LIMIT p_n;
+$$;
+
+-- Sample: all audit entries
+SELECT * FROM audit_log ORDER BY audit_id DESC LIMIT 5;
+
+-- Sample: filtered by table, action, and record key
+SELECT audit_id, table_name, action, record_key
+FROM audit_search('customer', 'EDIT', 'C0001', NULL, 10);
