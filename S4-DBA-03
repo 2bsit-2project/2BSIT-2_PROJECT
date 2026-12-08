@@ -1,0 +1,86 @@
+-- S4-DBA-03: Report queries
+
+-- 1) Master lists
+CREATE OR REPLACE VIEW v_customer_master AS
+SELECT custno, custname, address, payterm, status
+FROM customer
+WHERE COALESCE(is_deleted, false) = false
+ORDER BY custno;
+
+CREATE OR REPLACE VIEW v_product_master AS
+SELECT p.prodcode, p.description, p.unit, p.status,
+       ph.unitprice AS current_price, ph.effdate
+FROM product p
+LEFT JOIN LATERAL (
+  SELECT unitprice, effdate
+  FROM pricehist
+  WHERE prodcode = p.prodcode
+  ORDER BY effdate DESC
+  LIMIT 1
+) ph ON TRUE
+WHERE COALESCE(p.is_deleted, false) = false
+ORDER BY p.prodcode;
+
+-- 2) Employees: all, active, job history
+CREATE OR REPLACE VIEW v_employee_all AS
+SELECT empno, lastname, firstname, gender, birthdate, hiredate,
+       COALESCE(is_deleted, false) AS is_deleted
+FROM employee;
+
+CREATE OR REPLACE VIEW v_employee_active AS
+SELECT empno, lastname, firstname, gender, birthdate, hiredate
+FROM employee
+WHERE COALESCE(is_deleted, false) = false;
+
+CREATE OR REPLACE VIEW v_employee_job_history AS
+SELECT e.empno, e.lastname, e.firstname,
+       jh.effdate, jh.jobcode, j.jobdesc,
+       jh.deptcode, d.deptname, jh.salary
+FROM employee e
+JOIN jobhistory jh ON jh.empno = e.empno
+LEFT JOIN job j ON j.jobcode = jh.jobcode
+LEFT JOIN department d ON d.deptcode = jh.deptcode
+WHERE COALESCE(jh.is_deleted, false) = false;
+
+-- 3) Top N with date range
+CREATE OR REPLACE FUNCTION top_customers(p_from DATE, p_to DATE, p_n INT)
+RETURNS TABLE (custno VARCHAR, custname VARCHAR, total_amount NUMERIC)
+LANGUAGE sql STABLE AS $$
+  SELECT t.custno, c.custname, SUM(t.total_amount)
+  FROM v_sales_totals t
+  JOIN customer c ON c.custno = t.custno
+  WHERE t.salesdate BETWEEN p_from AND p_to
+  GROUP BY t.custno, c.custname
+  ORDER BY SUM(t.total_amount) DESC
+  LIMIT p_n;
+$$;
+
+CREATE OR REPLACE FUNCTION top_products(p_from DATE, p_to DATE, p_n INT)
+RETURNS TABLE (prodcode VARCHAR, description VARCHAR, total_qty NUMERIC, total_amount NUMERIC)
+LANGUAGE sql STABLE AS $$
+  SELECT l.prodcode, p.description, SUM(l.quantity), SUM(l.line_amount)
+  FROM v_sales_line_amounts l
+  JOIN product p ON p.prodcode = l.prodcode
+  WHERE l.salesdate BETWEEN p_from AND p_to
+  GROUP BY l.prodcode, p.description
+  ORDER BY SUM(l.line_amount) DESC
+  LIMIT p_n;
+$$;
+
+CREATE OR REPLACE FUNCTION top_sales(p_from DATE, p_to DATE, p_n INT)
+RETURNS TABLE (transno VARCHAR, salesdate DATE, custno VARCHAR, total_amount NUMERIC)
+LANGUAGE sql STABLE AS $$
+  SELECT t.transno, t.salesdate, t.custno, t.total_amount
+  FROM v_sales_totals t
+  WHERE t.salesdate BETWEEN p_from AND p_to
+  ORDER BY t.total_amount DESC
+  LIMIT p_n;
+$$;
+
+-- 4) Sample calls
+SELECT * FROM v_customer_master;
+SELECT * FROM v_product_master;
+SELECT * FROM v_employee_job_history ORDER BY empno, effdate;
+SELECT * FROM top_customers('2010-01-01', '2010-12-31', 5);
+SELECT * FROM top_products('2010-01-01', '2010-12-31', 5);
+SELECT * FROM top_sales('2010-01-01', '2010-12-31', 5);

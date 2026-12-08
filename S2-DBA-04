@@ -1,0 +1,19 @@
+-- S2-DBA-04: Verify child-record delete checks for customer and product
+
+-- 1) Hard delete is blocked (expected: trg_block_hard_delete error)
+DELETE FROM customer
+WHERE custno = (SELECT custno FROM sales LIMIT 1);
+
+-- 2) Soft delete of customer with active sales is blocked
+-- (expected: "Cannot delete customer row: N active related record(s) still exist")
+BEGIN;
+UPDATE customer SET is_deleted = true
+WHERE custno = (SELECT custno FROM sales LIMIT 1);
+ROLLBACK;
+
+-- 3) Soft delete of product with active sales lines is blocked
+-- (expected: "Cannot delete product row: N active related record(s) still exist")
+BEGIN;
+UPDATE product SET is_deleted = true
+WHERE prodcode = (SELECT prodcode FROM salesdetail LIMIT 1);
+ROLLBACK;

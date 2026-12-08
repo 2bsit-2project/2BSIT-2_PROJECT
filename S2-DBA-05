@@ -1,0 +1,13 @@
+-- S2-DBA-05: Demo data for customer, product, price history
+
+-- 1) Row counts
+SELECT 'customer' AS tbl, COUNT(*) FROM customer
+UNION ALL SELECT 'product', COUNT(*) FROM product
+UNION ALL SELECT 'pricehist', COUNT(*) FROM pricehist;
+
+-- 2) Sample products with their price history
+SELECT p.prodcode, p.description, ph.effdate, ph.unitprice
+FROM product p
+JOIN pricehist ph ON ph.prodcode = p.prodcode
+ORDER BY p.prodcode, ph.effdate
+LIMIT 20;

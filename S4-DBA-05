@@ -1,0 +1,13 @@
+-- S4-DBA-05: Verify delete rules for sales with details or payments
+
+-- 1) Hard delete is blocked
+-- (expected: "Hard delete/truncate not allowed on sales")
+DELETE FROM sales
+WHERE transno = (SELECT transno FROM salesdetail LIMIT 1);
+
+-- 2) Soft delete of sales with details/payments is blocked
+-- (expected: "Cannot delete sales row: N active related record(s) still exist")
+BEGIN;
+UPDATE sales SET is_deleted = true
+WHERE transno = (SELECT transno FROM payment LIMIT 1);
+ROLLBACK;
