@@ -1,0 +1,18 @@
+-- S4-DBA-02: Payment balance view
+
+CREATE OR REPLACE VIEW v_payment_balance AS
+SELECT t.transno, t.salesdate, t.custno,
+       t.total_amount,
+       COALESCE(p.total_paid, 0) AS total_paid,
+       t.total_amount - COALESCE(p.total_paid, 0) AS balance
+FROM v_sales_totals t
+LEFT JOIN (
+  SELECT transno, SUM(amount) AS total_paid
+  FROM payment
+  WHERE COALESCE(is_deleted, false) = false
+  GROUP BY transno
+) p ON p.transno = t.transno;
+
+SELECT * FROM v_payment_balance ORDER BY transno;
+
+SELECT * FROM v_payment_balance WHERE balance > 0 ORDER BY transno;
