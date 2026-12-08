@@ -553,9 +553,9 @@ async function ensurePrivilegedUser(email, password, role) {
     if (existing.rows[0]) {
       const result = await pool.query(
         `UPDATE users
-         SET role = $1, status = 'active', is_blocked = FALSE,
-             permissions = CASE
-               WHEN $1 = 'admin'
+         SET role = $1::varchar, status = 'active', is_blocked = FALSE,
+    permissions = CASE
+      WHEN $1::varchar = 'admin'
                  AND (LOWER(COALESCE(role, 'user')) <> 'admin' OR permissions IS NULL)
                THEN $3::jsonb
                ELSE permissions
