@@ -1,0 +1,21 @@
+-- S3-DBA-01: Current job and department per employee
+
+CREATE OR REPLACE VIEW v_employee_current_job AS
+SELECT e.empno, e.lastname, e.firstname,
+       jh.jobcode, j.jobdesc,
+       jh.deptcode, d.deptname,
+       jh.salary, jh.effdate
+FROM employee e
+LEFT JOIN LATERAL (
+  SELECT jobcode, deptcode, salary, effdate
+  FROM jobhistory
+  WHERE empno = e.empno
+    AND COALESCE(is_deleted, false) = false
+  ORDER BY effdate DESC
+  LIMIT 1
+) jh ON TRUE
+LEFT JOIN job j ON j.jobcode = jh.jobcode
+LEFT JOIN department d ON d.deptcode = jh.deptcode
+WHERE COALESCE(e.is_deleted, false) = false;
+
+SELECT * FROM v_employee_current_job ORDER BY empno;
