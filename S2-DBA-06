@@ -1,0 +1,19 @@
+-- S2-DBA-06: Search performance check and index tuning
+
+-- 1) BEFORE: wildcard search on customer name (expected: Seq Scan)
+EXPLAIN ANALYZE
+SELECT * FROM customer WHERE custname ILIKE '%inc%';
+
+-- 2) Price history lookup (expected: Index Scan using idx_pricehist_prodcode_effdate)
+EXPLAIN ANALYZE
+SELECT * FROM pricehist WHERE prodcode = 'AD0001' ORDER BY effdate DESC;
+
+-- 3) AFTER: trigram index for %text% search
+CREATE EXTENSION IF NOT EXISTS pg_trgm;
+CREATE INDEX IF NOT EXISTS idx_customer_custname_trgm
+  ON customer USING gin (custname gin_trgm_ops);
+
+SET enable_seqscan = off;  -- demo only: table is small, so Postgres prefers Seq Scan
+EXPLAIN ANALYZE
+SELECT * FROM customer WHERE custname ILIKE '%inc%';
+RESET enable_seqscan;
